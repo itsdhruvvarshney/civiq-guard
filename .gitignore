@@ -13,3 +13,4 @@ data/videos/*
 data/geometry/latest_screening.json
 evidence/*
 models/*.pt
+frontend/.env.local
