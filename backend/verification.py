@@ -138,6 +138,10 @@ def compare(db, segment, before_start, boundary, after_end):
         "before": a,
         "after": b,
         "source": source,
+        "sources": {
+            "radar": source,
+            "audit": SIM if source == SIM else "VIDEO_INFERENCE",
+        },
         "confidence": confidence,
         "missing": missing,
         "threshold": segment.threshold,

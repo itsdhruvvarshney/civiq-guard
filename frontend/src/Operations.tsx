@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CircleAlert, ShieldCheck, Siren, Database, FileCheck, Radio } from 'lucide-react'
+import { CircleAlert, ShieldCheck, Siren, Database, Radio } from 'lucide-react'
 import { Card, Badge, Button, Empty, Table } from './ui'
 import { type Workspace, date, clock } from './domain'
 import { Scenarios } from './Scenarios'

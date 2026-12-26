@@ -261,7 +261,7 @@ export function Edge({ data, mutate, session }: Workspace) {
               >
                 <label>
                   Simulated speed · km/h
-                  <input name="speed" type="number" min={0} max={119} step=".1" required />
+                  <input name="speed" type="number" min={0} max={350} step=".1" required />
                 </label>
                 <Button disabled={node.state === 'Disconnected'}>Inject speed event</Button>
               </form>

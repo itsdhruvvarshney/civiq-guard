@@ -138,6 +138,7 @@ interface Comparison {
   before: PeriodStats
   after: PeriodStats
   source: string
+  sources: { radar: string; audit: string }
   confidence: string
   missing: string[]
   threshold: number
@@ -204,7 +205,11 @@ export function ComparePeriods({ data }: Workspace) {
       {result && (
         <>
           <p>
-            {result.source} · {result.confidence} comparison · Threshold {result.threshold} km/h
+            {result.confidence} comparison · Threshold {result.threshold} km/h
+          </p>
+          <p>
+            Radar selection {result.sources.radar} · Audit and visibility selection{' '}
+            {result.sources.audit}
           </p>
           {!!(result.before.n + result.after.n) && (
             <Table headers={['Radar speed band', 'Before samples', 'After samples']}>

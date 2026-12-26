@@ -18,6 +18,26 @@ MAX_UPLOAD_BYTES = 250 * 1024 * 1024
 ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
 
 
+def evidence_path(name: str, folder: Path = VIDEO_DIR) -> Path:
+    if not name or Path(name).name != name:
+        raise HTTPException(404, "Evidence unavailable.")
+    target = folder / name
+    resolved = target.resolve()
+    if (
+        folder.is_symlink()
+        or target.is_symlink()
+        or resolved.parent != folder.resolve()
+        or not resolved.is_relative_to(VIDEO_DIR.resolve())
+    ):
+        raise HTTPException(404, "Evidence unavailable.")
+    return target
+
+
+def require_original_access(db):
+    if db.info.get("role") == "Viewer":
+        raise HTTPException(403, "Original footage requires an authorised operator.")
+
+
 @router.get("/api/audits")
 def get_audits(db: Session = Depends(get_db)):
     rows = db.scalars(select(Audit).order_by(desc(Audit.uploaded_at))).all()
@@ -108,8 +128,9 @@ async def upload_audit_video(
 
 @router.get("/api/uploads/{stored_filename}")
 def serve_upload(stored_filename: str, db: Session = Depends(get_db)):
-    safe_name = Path(stored_filename).name
-    path = VIDEO_DIR / safe_name
+    require_original_access(db)
+    safe_name = stored_filename
+    path = evidence_path(safe_name)
     if (
         not db.scalar(select(Audit.id).filter_by(stored_filename=safe_name))
         or not path.is_file()

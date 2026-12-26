@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 import time
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -37,34 +37,49 @@ log = logging.getLogger("uvicorn.error")
 initialise()
 
 
-async def simulator_loop():
-    while True:
-        await asyncio.sleep(5)
+async def wait_for_shutdown(stopping, interval):
+    try:
+        await asyncio.wait_for(stopping.wait(), interval)
+    except TimeoutError:
+        return False
+    return True
+
+
+async def simulator_loop(stopping):
+    while not await wait_for_shutdown(stopping, 5):
         try:
             await asyncio.to_thread(device_runtime.advance)
         except Exception:
             log.exception("Simulator tick failed")
 
 
+async def maintain_evidence(stopping):
+    try:
+        await asyncio.to_thread(audit_workflow.recover_jobs)
+    except Exception:
+        log.exception("Audit recovery failed")
+    while not stopping.is_set():
+        try:
+            await asyncio.to_thread(audit_workflow.expire_evidence)
+        except Exception:
+            log.exception("Evidence retention check failed")
+        if await wait_for_shutdown(stopping, 3600):
+            break
+
+
 @asynccontextmanager
 async def lifespan(app):
-    async def maintain():
-        await asyncio.to_thread(audit_workflow.recover_jobs)
-        while True:
-            await asyncio.to_thread(audit_workflow.expire_evidence)
-            await asyncio.sleep(3600)
-
-    maintenance = asyncio.create_task(maintain())
-    worker = asyncio.create_task(simulator_loop())
+    stopping = asyncio.Event()
+    maintenance = asyncio.create_task(maintain_evidence(stopping))
+    worker = asyncio.create_task(simulator_loop(stopping))
     try:
         yield
     finally:
+        stopping.set()
         serial_bridge.monitor.stop()
-        await asyncio.to_thread(serial_bridge.monitor.join)
-        for task in (worker, maintenance):
-            task.cancel()
-            with suppress(asyncio.CancelledError):
-                await task
+        await asyncio.gather(
+            maintenance, worker, asyncio.to_thread(serial_bridge.monitor.join)
+        )
 
 
 app = FastAPI(
@@ -87,6 +102,15 @@ async def requests(request: Request, call_next):
         return JSONResponse(
             {"detail": "Use the local application origin."}, status_code=403
         )
+    length = request.headers.get("content-length", "")
+    if (
+        request.url.path in {"/api/audits/submit", "/api/audits/upload"}
+        and length.isdecimal()
+    ):
+        if int(length) > 256 * 1024 * 1024:
+            return JSONResponse(
+                {"detail": "Upload request exceeds 256 MiB."}, status_code=413
+            )
     try:
         response = await call_next(request)
     except Exception:

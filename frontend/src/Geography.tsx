@@ -207,7 +207,9 @@ export function RoadMap({
                   positions={track.map((p) => [p.latitude, p.longitude])}
                   pathOptions={{ dashArray: '5 6', color: '#2f79af', weight: 3 }}
                 >
-                  <Popup>Uploaded GPS trace · Audit {id} · VIDEO_INFERENCE</Popup>
+                  <Popup>
+                    GPS trace · Audit {id} · {track[0].source}
+                  </Popup>
                 </Polyline>
               )
             )
@@ -242,7 +244,7 @@ export function RoadMap({
         ) : layer === 'Coverage' ? (
           'Fleet passes'
         ) : layer === 'Nodes' ? (
-          'ON · feedback / S · survey / – · no node'
+          'F · feedback / S · survey / – · no node'
         ) : (
           layer + ' per segment'
         )}
@@ -308,7 +310,9 @@ export function Geography({ data: d, mutate, session }: Workspace) {
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
   const [layer, setLayer] = useState('Priority')
-  const [gps, setGPS] = useState(false)
+  const [gps, setGPS] = useState(
+    () => new URLSearchParams(location.hash.split('?')[1]).get('gps') === '1',
+  )
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
   const rows = d.segments.filter(

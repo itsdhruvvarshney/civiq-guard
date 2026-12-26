@@ -54,3 +54,7 @@ The upload workflow assigns a durable processing job, validates optional GPS, st
 Additional models include GPSPoint, FrameEvidence, AssessmentRevision and GatewayReading. Existing Intervention rows keep completion comparison snapshots, including evidence gaps for sites without an instrument. Selected reference segments accept live packets independently of simulated nodes. Live instruments run a single optional machine-level serial monitor with bounded reads and a live packet validation boundary. The database stores confirmed readings. Monitor connection state is process-local.
 
 Risk revisions store weights, component scores, available-weight coverage, a bounded confidence indicator and the latest evidence date. GPS, video and radar findings remain separate from the research benchmark. The application ships no online basemap, geocoder, telemetry endpoint, font provider or analytics integration. Reference links are optional user-initiated navigation.
+
+## Release boundaries
+
+Private audit processing uses a validated upload, durable job state and a local worker. An operator can retry a failed queued audit from its original file and saved processing settings. The legacy synchronous entry point releases the writer transaction before decoding. The jury workspace can generate an optical test fixture and processes it without a network or model weights. Production is a single local process. Concurrent workers, sustained high-rate radar ingestion and long-term archival storage remain outside the tested operating envelope.

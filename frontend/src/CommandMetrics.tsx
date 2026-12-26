@@ -55,7 +55,9 @@ export function CommandMetrics({ data }: Workspace) {
     ],
     [
       'Audits completed',
-      data.audits.filter((a) => audited.has(a.id) && a.status === 'COMPLETED').length,
+      data.audits.filter(
+        (a) => audited.has(a.id) && ['COMPLETED', 'ANALYSED', 'SIMULATED'].includes(a.status),
+      ).length,
     ],
     ['Road-user observations', count(exposure)],
     [

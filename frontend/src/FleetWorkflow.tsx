@@ -93,10 +93,20 @@ export function FleetWorkflow({ data, mutate, session }: Workspace) {
         action={<Badge>{session.demo ? 'SIMULATED_TELEMETRY' : 'VIDEO_INFERENCE'}</Badge>}
       >
         {session.demo ? (
-          <p>
-            Browse the preloaded fleet history below. Original video and GPS uploads are available in the
-            private workspace.
-          </p>
+          <div className="stack">
+            <p>
+              Run local OpenCV on a generated optics clip with a simulated GPS trace. The exercise shows
+              real image processing on synthetic input. Road-user counts in the scenario remain
+              simulated.
+            </p>
+            <div className="row">
+              <Button className="primary" onClick={() => mutate('/audits/demo')}>
+                Process demo clip
+              </Button>
+              <a href="#analysis">Open AI evidence</a>
+              <a href="#map?gps=1">View GPS traces</a>
+            </div>
+          </div>
         ) : (
           <form
             className="auditGrid"
@@ -189,9 +199,15 @@ export function FleetWorkflow({ data, mutate, session }: Workspace) {
                         (result.sampled_frames
                           ? result.sampled_frames +
                             ' frames · ' +
-                            (result.detection_count ?? '—') +
-                            ' detections'
+                            (result.inference === 'MODEL_UNAVAILABLE'
+                              ? 'photometry only'
+                              : (result.detection_count ?? '—') + ' detections')
                           : 'Awaiting result')}
+                      {a.status === 'FAILED' && a.captured_at && session.role !== 'Viewer' && (
+                        <Button onClick={() => mutate('/audits/' + a.id + '/retry')}>
+                          Retry analysis
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 )
@@ -205,7 +221,7 @@ export function FleetWorkflow({ data, mutate, session }: Workspace) {
   )
 }
 
-export function EvidenceArchive({ data, mutate }: Workspace) {
+export function EvidenceArchive({ data, mutate, session }: Workspace) {
   const [id, select] = useState(0)
   const uploads = data.audits.filter(
     (a) => a.source === 'VIDEO_INFERENCE' && a.status !== 'EVIDENCE REMOVED',
@@ -233,10 +249,24 @@ export function EvidenceArchive({ data, mutate }: Workspace) {
     >
       <div className="row">
         <Badge>{audit.source}</Badge>
-        <a className="btn" href={'/api/audits/' + audit.id + '/video'} target="_blank" rel="noreferrer">
-          Open authorised video
-        </a>
-        <Button onClick={() => setConfirm(audit.id)}>Delete evidence files</Button>
+        {data.assets.some(
+          (asset) => asset.audit_id === audit.id && asset.source === 'SIMULATED_TELEMETRY',
+        ) && <Badge>Synthetic input · SIMULATED_TELEMETRY</Badge>}
+        {session.role !== 'Viewer' && (
+          <>
+            <a
+              className="btn"
+              href={'/api/audits/' + audit.id + '/video'}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open authorised video
+            </a>
+            {session.role !== 'Field Engineer' && (
+              <Button onClick={() => setConfirm(audit.id)}>Delete evidence files</Button>
+            )}
+          </>
+        )}
       </div>
       {confirm === audit.id && (
         <div className="note">
@@ -258,35 +288,38 @@ export function EvidenceArchive({ data, mutate }: Workspace) {
         {audit.redact ? 'Pixelated evidence' : 'Original derived images'}
       </p>
       <div className="triple">
-        {rows.slice(0, 18).map((f) => (
-          <article key={f.id} className="line">
-            <img
-              className="evidenceImage"
-              loading="lazy"
-              src={'/api/evidence/' + f.id + '/image'}
-              alt={'Audit frame ' + f.offset_seconds + ' seconds'}
-            />
-            <strong>{f.finding}</strong>
-            <p>
-              {f.offset_seconds}s · {f.engine} · {f.timestamp.slice(0, 19)} UTC
-            </p>
-            <p>
-              {f.positioning
-                ? f.positioning.latitude.toFixed(5) +
-                  ', ' +
-                  f.positioning.longitude.toFixed(5) +
-                  ' · ' +
-                  (f.positioning.accuracy_m ?? 'unknown') +
-                  ' m accuracy'
-                : 'GPS position unavailable'}{' '}
-              · {f.segment_id || 'No road association'}
-            </p>
-            <p>
-              {f.tracks.length} objects · Visibility {f.metrics.visibility}/100 · Glare pixel ratio{' '}
-              {f.metrics.glare}
-            </p>
-          </article>
-        ))}
+        {rows
+          .filter(() => audit.redact || session.role !== 'Viewer')
+          .slice(0, 18)
+          .map((f) => (
+            <article key={f.id} className="line">
+              <img
+                className="evidenceImage"
+                loading="lazy"
+                src={'/api/evidence/' + f.id + '/image'}
+                alt={'Audit frame ' + f.offset_seconds + ' seconds'}
+              />
+              <strong>{f.finding}</strong>
+              <p>
+                {f.offset_seconds}s · {f.engine} · {f.timestamp.slice(0, 19)} UTC
+              </p>
+              <p>
+                {f.positioning
+                  ? f.positioning.latitude.toFixed(5) +
+                    ', ' +
+                    f.positioning.longitude.toFixed(5) +
+                    ' · ' +
+                    (f.positioning.accuracy_m ?? 'unknown') +
+                    ' m accuracy'
+                  : 'GPS position unavailable'}{' '}
+                · {f.segment_id || 'No road association'}
+              </p>
+              <p>
+                {f.engine === 'OpenCV' ? 'Photometry' : f.tracks.length + ' objects'} · Visibility{' '}
+                {f.metrics.visibility}/100 · Glare pixel ratio {f.metrics.glare}
+              </p>
+            </article>
+          ))}
       </div>
       {!rows.length && <Empty>Evidence frames will appear after a queued audit completes.</Empty>}
     </Card>

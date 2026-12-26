@@ -117,6 +117,12 @@ def test_device_controls_and_radar_persistence(operator):
     snapshot = operator.get("/api/dashboard").json()
     device = snapshot["devices"][0]
     path = f"/api/devices/{device['id']}/simulation"
+    fractional = device["threshold"] + 0.4
+    assert operator.post(path, json={"action": "Inject", "speed": fractional}).is_success
+    snapshot = operator.get("/api/dashboard").json()
+    window = next(row for row in snapshot["telemetry"] if row["device_id"] == device["id"])
+    reading = next(row for row in snapshot["speeds"] if row["telemetry_id"] == window["id"])
+    assert reading["speed_kmh"] == fractional and reading["warning"]
     assert operator.post(path, json={"action": "Start"}).json()["state"] == "Running"
     assert operator.post(path, json={"action": "Pause"}).json()["state"] == "Paused"
     assert operator.post(path, json={"action": "Inject", "speed": 82}).is_success

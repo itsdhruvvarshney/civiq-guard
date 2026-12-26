@@ -91,4 +91,8 @@ def snapshot(db, health) -> Snapshot:
             statement = statement.limit(20)
         rows = db.scalars(statement)
         result[key] = list(rows)
-    return Snapshot.model_validate(result)
+    view = Snapshot.model_validate(result)
+    if db.info.get("role") == "Viewer":
+        for incident in view.incidents:
+            incident.contact = None
+    return view

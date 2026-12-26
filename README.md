@@ -1,112 +1,70 @@
 # CIVIQ GUARD
 
-**Scan Wide. Deploy Narrow.** Evidence-driven rural road risk discovery and targeted speed-safety intervention.
+**Scan Wide. Deploy Narrow.**
 
-CIVIQ GUARD runs on a local FastAPI and SQLite workspace with a bundled React and Leaflet interface. The preloaded scenario connects fleet audits, road evidence, risk priorities, roadside devices and impact comparisons.
+CIVIQ GUARD is a local road-safety operations workspace. It connects fleet audits and road observations to explainable screening priorities, targeted interventions and before-and-after evidence. Published national figures, simulated telemetry, video inference, human review and physical measurements carry distinct provenance.
 
-## Jury demonstration
+## Screenshots
 
-Install dependencies once from the repository root, then build and start the application.
+![Command centre with an offline corridor map, risk ranking and radar indicators](docs/command-centre.png)
 
-```powershell
+[Road intelligence map](docs/network-map.png) · [Edge device simulator and power monitoring](docs/edge-device.png)
+
+## Start the jury demonstration
+
+From the repository root, install and build once. Use Python 3.11 or later and Node.js 20.19+ on 20.x, 22.13+ on 22.x, or 24+.
+
+~~~powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 npm ci --prefix frontend
 npm run build --prefix frontend
 .\.venv\Scripts\python.exe run.py --jury
-```
+~~~
 
-Open <http://127.0.0.1:8000> and select the jury demo on the sign-in page. The jury database is isolated under data/jury. The demo uses bundled geometry, simulated observations and local research records. After installation and build, normal demo operation works without internet access.
+Open [CIVIQ GUARD](http://127.0.0.1:8000), click **Enter jury demo**, then select **Start jury walkthrough**. This creates an isolated demo session with no shared password. The first startup automatically seeds the database. If port 8000 is occupied, run the jury launcher with `--port 8010` and open [port 8010](http://127.0.0.1:8010). After installation and build, the demo uses bundled JavaScript, system fonts, local GeoJSON, local evidence and SQLite. The [jury presentation guide](docs/DEMO_GUIDE.md) follows the complete product journey.
 
-For private access, start the built app with `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000`. The first private operator sets a password. Private access enables evidence uploads and optional hardware integration. Local YOLOv8n needs compatible ultralytics and lap packages and an approved models/yolov8n.pt file. OpenCV photometry remains available with the base requirements.
+## Features and architecture
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Implementation and verification](docs/BUILD_PLAN.md)
-- [Source and evidence provenance](docs/DATA_PROVENANCE.md)
-- [API contracts and hardware configuration](docs/API_CONTRACTS.md)
+| Stage | Workflow |
+| --- | --- |
+| Scan wide | Fleet registry, queued video/GPS audits, synthetic jury clip, traces, retention, review and retry |
+| Analyse | Optional YOLOv8n/ByteTrack, OpenCV photometry, attributed GeoJSON curve screening, linked evidence |
+| Prioritise | Score decomposition, evidence confidence and coverage, history, human review and map layers |
+| Deploy narrow | Intervention planning, radar and solar simulator, UART/RS485 and ESP32 adapter boundaries, warning logic |
+| Verify | Before-and-after periods, evidence gaps, local SOS records and CSV/PDF reports |
 
-## Stack
+React, TypeScript and Leaflet render data from a single loopback FastAPI service. SQLAlchemy stores run-scoped records in SQLite and video files stay on the local filesystem. [Architecture](docs/ARCHITECTURE.md) · [API contracts](docs/API_CONTRACTS.md) · [AI methodology](docs/AI_METHODOLOGY.md)
 
-- Frontend: React + Vite + Leaflet / React-Leaflet + lucide-react
-- Backend: FastAPI + SQLAlchemy + SQLite
-- Video indicators: OpenCV + NumPy
-- Geospatial screening: GeoJSON + local metric conversion (pyproj / OSMnx can be added for larger-area production workflows)
+## Private workspace and configuration
 
-## Requirements
+Start the built frontend and API together with the private workspace enabled.
 
-- Python 3.11+
-- Node.js 20+
-- npm
+~~~powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+~~~
 
-## Run locally (macOS / Windows / Linux)
+The first private operator sets a password. Use **Fleet & Audits** to upload an authorised outward-facing clip and an optional timestamped GPS CSV or GPX. The base packages enable OpenCV. YOLOv8n requires compatible local ultralytics and lap packages plus approved weights at `models/yolov8n.pt`.
 
-### 1. Backend
+For frontend development with Vite, run `python run.py --demo` after installing the packages. It starts the private FastAPI server and Vite dev server. Open [Vite](http://127.0.0.1:5173). Configure the proxy through `frontend/.env.local` using [the frontend example](frontend/.env.example).
 
-From the repository root:
+[The root configuration example](.env.example) documents shell environment settings for the private data directory and optional serial connection. The launcher reads the process environment. Run `python -m backend.seed` to initialise the selected workspace without starting the server. Add `--seed 428` to create and activate a new, reproducible run while retaining prior runs. [Hardware integration and test mode](docs/HARDWARE_INTEGRATION.md)
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\\Scripts\\activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
-```
+## Test
 
-API health: <http://127.0.0.1:8000/api/health>
+~~~powershell
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+ruff check backend tests run.py
+npm run lint --prefix frontend
+npm run typecheck --prefix frontend
+npm run build --prefix frontend
+~~~
 
-API schema: <http://127.0.0.1:8000/openapi.json>
+The [release test report](docs/TEST_REPORT.md) documents the network-blocked browser runs, hardware fixtures, database checks and exact reproduction commands.
 
-### 2. Frontend (a second terminal)
+## Research and limitations
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+Local research metadata covers MoRTH’s *Road Accidents in India 2024*, the WHO road traffic injuries fact sheet, the WHO-hosted speed management manual and Hi-Link’s product and protocol documentation. [Provenance and publisher references](docs/DATA_PROVENANCE.md)
 
-Open <http://localhost:5173>.
-
-Once dependencies are installed, both services can also be started together from the repository root:
-
-```bash
-python run.py --demo
-```
-
-The Vite app expects the backend at `http://127.0.0.1:8000/api`. Copy `frontend/.env.example` to `frontend/.env` and edit `VITE_API_BASE` to change it.
-
-## Video analysis workflow
-
-1. Open **Risk Analysis**.
-2. Upload an authorised, outward-facing road video (MP4 / MOV / AVI / MKV / WEBM, maximum 250 MB).
-3. Select **Analyse clip**.
-4. Read the actual sampled-frame metrics. The result lists camera and road-ROI limitations.
-
-The first version calculates photometric indicators, not exact road-user near-misses or vehicle speed. Add a defined road ROI and a tested YOLO + ByteTrack pipeline only after you have a permitted sample video and a suitable local model.
-
-## GeoJSON workflow
-
-1. Open **Road Intelligence**.
-2. Select **Import GeoJSON**.
-3. Upload a valid GeoJSON `Feature` or `FeatureCollection` containing `LineString` / `MultiLineString` road geometry.
-4. Review the candidate count and field-survey warning.
-
-For a production map, add verified road identifiers, segment boundaries, CRS metadata and surveyed geometry. The initial map remains schematic until valid GeoJSON is supplied.
-
-## Automated tests
-
-```bash
-pytest -q
-```
-
-## Next engineering milestones
-
-1. Add a labelled India-road test set and integrate YOLO + ByteTrack with per-class evaluation, track IDs, evidence frames and deduplication across independent audit runs.
-2. Add timestamp-synchronised GPS traces and segment matching with explicit coordinate accuracy.
-3. Add OSMnx / pyproj-based road graph preparation and field-survey overlays.
-4. Add measured traffic exposure, audit-pass denominators, repeated-event aggregation and configurable risk calibration.
-5. Add ESP32 firmware / serial bridge using the same tested node state machine, then a verified radar input.
-6. Add role-based authentication, data retention, privacy redaction and authorised external integrations before any real deployment.
-
-## Repository hygiene
-
-Uploaded video data, the SQLite database, model weights and derived private evidence are excluded from Git by `.gitignore`. Commit only assets whose licence and sharing permission are known.
+Demo coordinates are illustrative. The application screens road segments for field review. Engineering calibration, independent AI validation on local clips, physical device and sign commissioning, and an authorised emergency-dispatch integration remain field work. SOS records stay in the local review queue. A separate dependency cache is needed for installation on a machine that is already disconnected.

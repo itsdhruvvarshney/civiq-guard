@@ -59,3 +59,36 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.juryTour {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  border: 1px solid #e0cfab;
+  border-inline-start: 4px solid #b77b27;
+  background: #fff7e8;
+  color: #242728;
+}
+.juryTour h2 {
+  margin: 5px 0 3px;
+  font-size: 1.15rem;
+}
+.juryTour p {
+  margin: 0;
+  max-width: 72ch;
+}
+.juryTour small {
+  color: #78501c;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.score > b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

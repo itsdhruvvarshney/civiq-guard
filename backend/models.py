@@ -40,6 +40,7 @@ class Audit(Scoped, Base):
     corridor: Mapped[str | None]
     captured_at: Mapped[datetime | None]
     sample_fps: Mapped[int] = mapped_column(default=5)
+    visibility_cutoff: Mapped[int] = mapped_column(default=55)
     gps_file: Mapped[str | None]
     retention_days: Mapped[int] = mapped_column(default=30)
     redact: Mapped[bool] = mapped_column(default=True)

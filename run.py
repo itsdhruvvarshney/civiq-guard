@@ -28,27 +28,22 @@ def main() -> int:
         action="store_true",
         help="Serve the built app with isolated one-click demo access",
     )
+    parser.add_argument("--port", type=int, default=8000, help="Loopback port in jury mode")
     args = parser.parse_args()
+    if not 1 <= args.port <= 65535:
+        parser.error("--port must be between 1 and 65535")
+    if not args.jury and args.port != 8000:
+        parser.error("--port is available in jury mode")
     if args.jury:
         if not (FRONTEND / "dist/index.html").is_file():
             parser.error(
                 "Build with npm run build --prefix frontend before starting jury mode."
             )
-        env = dict(os.environ, CIVIQ_JURY_DEMO="1")
-        return subprocess.call(
-            [
-                sys.executable,
-                "-m",
-                "uvicorn",
-                "backend.main:app",
-                "--host",
-                "127.0.0.1",
-                "--port",
-                "8000",
-            ],
-            cwd=ROOT,
-            env=env,
-        )
+        import uvicorn
+
+        os.environ["CIVIQ_JURY_DEMO"] = "1"
+        uvicorn.run("backend.main:app", host="127.0.0.1", port=args.port)
+        return 0
     if not args.demo:
         parser.error("Use --demo to start the local workspace")
     npm = shutil.which("npm")

@@ -151,7 +151,7 @@ export function Overview({ data: d }: Workspace) {
                   'conic-gradient(' +
                   traffic
                     .map(
-                      (t, i) =>
+                      (_, i) =>
                         'var(--c' +
                         i +
                         ') ' +

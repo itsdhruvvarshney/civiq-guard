@@ -104,7 +104,7 @@ class SolarTelemetry(Scoped, Record, Base):
 class SpeedObservation(Scoped, Record, Base):
     __tablename__ = "speeds"
     telemetry_id: Mapped[int] = mapped_column(ForeignKey("telemetry.id"), index=True)
-    speed_kmh: Mapped[int]
+    speed_kmh: Mapped[float]
     warning: Mapped[bool]
 
 

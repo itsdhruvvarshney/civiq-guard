@@ -17,7 +17,6 @@ import {
   LogOut,
   Bell,
   ChevronRight,
-  Database,
   FileText,
   Shuffle,
   Download,
@@ -25,10 +24,11 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react'
-import { Brand, Button, Dialog, Loading, Failure, Toast, Badge } from './ui'
+import { Brand, Button, Dialog, Loading, Failure, Toast } from './ui'
 import { request } from './api'
 import type { Session, Workspace } from './domain'
 import type { Snapshot } from './contracts'
+import { JuryTour, tourSteps } from './JuryTour'
 import { Scenarios } from './Scenarios'
 import { Login } from './Login'
 import { Overview, Reports } from './Overview'
@@ -99,6 +99,12 @@ export default function App() {
 
 function Shell({ name, session, leave }: { name: string; session: Session; leave: () => void }) {
   const [page, setPage] = useState(current)
+  const [routeKey, setRouteKey] = useState(location.hash)
+  const [tour, setTour] = useState<number | null>(null)
+  function showTour(step: number) {
+    setTour(step)
+    location.hash = tourSteps[step][0]
+  }
   const [data, setData] = useState<Snapshot>()
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
@@ -109,6 +115,7 @@ function Shell({ name, session, leave }: { name: string; session: Session; leave
   const [compact, setCompact] = useState(false)
   const [scenarios, setScenarios] = useState(false)
   const revision = useRef(0)
+  const mutationPending = useRef(false)
   async function refresh() {
     const current = ++revision.current
     setError('')
@@ -123,6 +130,7 @@ function Shell({ name, session, leave }: { name: string; session: Session; leave
     refresh()
     function navigate() {
       setPage(current())
+      setRouteKey(location.hash)
       setMenu(false)
       setScenarios(false)
       window.scrollTo(0, 0)
@@ -153,7 +161,8 @@ function Shell({ name, session, leave }: { name: string; session: Session; leave
     return () => clearInterval(timer)
   }, [shouldPoll])
   async function mutate(path: string, body?: unknown, method = 'POST') {
-    if (busy) return false
+    if (mutationPending.current) return false
+    mutationPending.current = true
     setToast('')
     setBusy(true)
     try {
@@ -172,6 +181,7 @@ function Shell({ name, session, leave }: { name: string; session: Session; leave
       setToast('Error · ' + (e as Error).message)
       return false
     } finally {
+      mutationPending.current = false
       setBusy(false)
     }
   }
@@ -253,6 +263,7 @@ function Shell({ name, session, leave }: { name: string; session: Session; leave
           </div>
         </header>
         <main>
+          {tour !== null && <JuryTour step={tour} move={showTour} close={() => setTour(null)} />}
           <div className="heading">
             <div>
               <h1>{key === 'overview' ? 'Network overview' : label}</h1>
@@ -264,6 +275,9 @@ function Shell({ name, session, leave }: { name: string; session: Session; leave
               </div>
             </div>
             <div className="row actions">
+              {session.demo && tour === null && (
+                <Button onClick={() => showTour(0)}>Start jury walkthrough</Button>
+              )}
               {key === 'overview' && (
                 <Button onClick={() => setScenarios(true)}>
                   <Shuffle /> Scenarios
@@ -281,7 +295,7 @@ function Shell({ name, session, leave }: { name: string; session: Session; leave
               )}
             </div>
           </div>
-          <fieldset disabled={busy} key={run.id + '-' + key}>
+          <fieldset disabled={busy} key={run.id + '-' + routeKey}>
             <div className="stack">
               {key === 'fleet' && <FleetWorkflow {...workspace} />}
               {key === 'nodes' && <Edge {...workspace} />}

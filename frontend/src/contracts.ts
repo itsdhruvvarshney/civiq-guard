@@ -24,6 +24,7 @@ export interface AuditView {
   corridor: string | null
   captured_at: string | null
   sample_fps: number
+  visibility_cutoff: number
   retention_days: number
   redact: boolean
   original_filename: string

@@ -26,8 +26,21 @@ with tempfile.TemporaryDirectory() as tmp:
     for i in range(15):
         writer.write(np.full((64, 96, 3), i * 10, dtype=np.uint8))
     writer.release()
+    track = Path(tmp, "generated.csv")
+    track.write_text(
+        "timestamp,latitude,longitude,accuracy\n"
+        "2025-11-04T19:00:00Z,11.2219,78.161,9\n"
+        "2025-11-04T19:00:06Z,11.2220,78.162,9\n",
+        encoding="utf-8",
+    )
     sys.path.insert(0, str(Path.cwd()))
-    env = dict(os.environ, TEST_PORT=str(port), CIVIQ_DATA_DIR=tmp, TEST_CLIP=clip)
+    env = dict(
+        os.environ,
+        TEST_PORT=str(port),
+        CIVIQ_DATA_DIR=tmp,
+        TEST_CLIP=clip,
+        TEST_TRACK=str(track),
+    )
     os.environ["CIVIQ_DATA_DIR"] = tmp
     jury = os.environ.get("CIVIQ_JURY_DEMO") == "1"
 

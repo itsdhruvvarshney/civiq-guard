@@ -35,6 +35,7 @@ COLUMNS = {
         "corridor": "TEXT",
         "captured_at": "DATETIME",
         "sample_fps": "INTEGER NOT NULL DEFAULT 5",
+        "visibility_cutoff": "INTEGER NOT NULL DEFAULT 55",
         "gps_file": "TEXT",
         "retention_days": "INTEGER NOT NULL DEFAULT 30",
         "redact": "BOOLEAN NOT NULL DEFAULT 1",

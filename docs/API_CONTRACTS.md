@@ -84,3 +84,11 @@ All operational routes require a session. Use the active run or include its ID i
 The gateway requires device_id and a timestamp with an explicit UTC offset. The optional fields are radar_speed_kmh, vehicle_present, battery_voltage_v, battery_soc_pct, solar_power_w, load_power_w, temperature_c, signal_strength_dbm, uptime_seconds, firmware_version and direction. Device IDs must match a registered physical node in the active run. Duplicate, out-of-order and future timestamps are rejected. Readings remain distinct from estimated power budgets. The serial JSON path accepts the same contract, as one UTF-8 newline-terminated object per message.
 
 Set CIVIQ_SERIAL_PORT, CIVIQ_SERIAL_INTERFACE and CIVIQ_SERIAL_BAUD for an installed transport. For native HLK ASCII use 9600 baud and set CIVIQ_RADAR_UNITS=km/h after confirming the instrument configuration. A single serial monitor owns the port while connected. Install pyserial ahead of time. The older /api/gateway/sample route remains available for its original diagnostic envelope.
+
+## Release routes and validation
+
+- POST /api/audits/demo generates or returns the active jury scenario's synthetic optical exercise and queues OpenCV processing. Original footage is accepted through the private audit form.
+- POST /api/audits/{id}/retry requeues a failed queued audit whose original clip is present. Its cutoff, sample FPS, privacy settings and GPS remain associated with the audit.
+- The evidence routes reject path aliases and symbolic links. Viewer accounts cannot open original clips or unredacted derived frames.
+- Identical SOS submissions by the same operator within 60 seconds return the existing open alert. The queue and its review history remain local.
+- Building a deployment or completing a plan requires approval. Completed and rejected plans are terminal in this interface.

@@ -33,7 +33,7 @@ export function Evidence({ data: d, segment: s }: { data: Workspace['data']; seg
       </div>
       <div className="score">
         <b className={s.risk_level}>
-          {latest?.score ?? (s.risk_level === 'UNASSESSED' ? '—' : s.risk_score)}
+          {s.risk_level === 'UNASSESSED' ? '—' : (latest?.score ?? s.risk_score).toFixed(1)}
         </b>
         <div>
           Priority / 100

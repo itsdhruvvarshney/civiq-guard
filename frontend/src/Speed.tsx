@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Badge, Bar, Button, Card, Empty, Table } from './ui'
-import { mean, total, type Workspace } from './domain'
+import { mean, type Workspace } from './domain'
 
 export function speedRows(data: Workspace['data']) {
   const links = new Map(data.telemetry.map((t) => [t.id, t]))

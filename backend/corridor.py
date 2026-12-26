@@ -1,6 +1,6 @@
 import csv
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException
@@ -79,7 +79,7 @@ def _intervention_dict(item: Intervention) -> dict[str, Any]:
     }
 
 
-def _incident_dict(item: Incident) -> dict[str, Any]:
+def _incident_dict(item: Incident, disclose_contact: bool = True) -> dict[str, Any]:
     return {
         "id": item.id,
         "incident_type": item.incident_type,
@@ -90,7 +90,7 @@ def _incident_dict(item: Incident) -> dict[str, Any]:
         "details": item.details,
         "latitude": item.latitude,
         "longitude": item.longitude,
-        "contact": item.contact,
+        "contact": item.contact if disclose_contact else None,
         "resolution": item.resolution,
         "source": item.source,
         "run_id": item.run_id,
@@ -208,7 +208,17 @@ def update_intervention(
                 status_code=422,
                 detail=f"Status must be one of: {', '.join(sorted(allowed))}",
             )
+        if item.status in {"COMPLETED", "REJECTED"} and payload.status != item.status:
+            raise HTTPException(
+                409, "A completed or rejected intervention cannot be reopened here."
+            )
+        if payload.status == "DEPLOYED" and item.status not in {"APPROVED", "DEPLOYED"}:
+            raise HTTPException(409, "Approve the intervention before deployment.")
         if payload.status == "COMPLETED" and item.status != "COMPLETED":
+            if item.status not in {"APPROVED", "DEPLOYED"}:
+                raise HTTPException(
+                    409, "Approve the intervention before completing it."
+                )
             from .verification import record_completion
 
             item.completed_at = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -235,7 +245,7 @@ def update_intervention(
 @router.get("/api/incidents")
 def get_incidents(db: Session = Depends(get_db)):
     rows = db.scalars(select(Incident).order_by(desc(Incident.created_at))).all()
-    return {"items": [_incident_dict(i) for i in rows]}
+    return {"items": [_incident_dict(i, db.info.get("role") != "Viewer") for i in rows]}
 
 
 @router.post("/api/incidents/sos")
@@ -251,6 +261,28 @@ def create_sos(payload: SOSCreate, db: Session = Depends(get_db)):
         or payload.location_label != "Location not verified"
     ):
         raise HTTPException(422, "Enter the location for the reported alert.")
+    source = SIM if exercise else "HUMAN_VERIFIED"
+    duplicate = db.scalar(
+        select(Incident)
+        .join(Review, Review.incident_id == Incident.id)
+        .filter(
+            Incident.source == source,
+            Incident.status == "PENDING REVIEW",
+            Incident.segment_id == payload.segment_id,
+            Incident.severity == payload.severity,
+            Incident.location_label == payload.location_label,
+            Incident.details == payload.details,
+            Incident.latitude == payload.latitude,
+            Incident.longitude == payload.longitude,
+            Incident.contact == payload.contact,
+            Review.user_id == db.info["user"],
+            Incident.created_at >= datetime.now(timezone.utc) - timedelta(seconds=60),
+        )
+        .order_by(Incident.id.desc())
+        .limit(1)
+    )
+    if duplicate:
+        return sos_receipt(duplicate, exercise)
     incident = Incident(
         latitude=payload.latitude,
         longitude=payload.longitude,
@@ -279,6 +311,10 @@ def create_sos(payload: SOSCreate, db: Session = Depends(get_db)):
     )
     db.commit()
     db.refresh(incident)
+    return sos_receipt(incident, exercise)
+
+
+def sos_receipt(incident, exercise):
     return {
         **_incident_dict(incident),
         "provenance": incident.source,

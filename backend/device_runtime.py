@@ -115,7 +115,7 @@ def persist(db, row, packet, source, raw=None):
                     run_id=row.run_id,
                     source=source,
                     telemetry_id=window.id,
-                    speed_kmh=round(speed),
+                    speed_kmh=round(speed, 1),
                     warning=state == "Warning",
                 )
             )
@@ -208,6 +208,10 @@ def tick(db, row, seed, speed=None):
             radar_speed_kmh=speed,
             vehicle_present=present,
             battery_soc_pct=charge,
+            battery_voltage_v=round(
+                min(80, row.battery_wh / row.battery_ah * (0.88 + 0.17 * charge / 100)),
+                2,
+            ),
             solar_power_w=solar,
             load_power_w=row.load_w,
             temperature_c=round(21 + 12 * light, 1),
@@ -220,7 +224,7 @@ def tick(db, row, seed, speed=None):
 
 class Action(BaseModel):
     action: Literal["Start", "Pause", "Stop", "Disconnect", "Reconnect", "Inject"]
-    speed: float | None = Field(default=None, ge=0, le=119)
+    speed: float | None = Field(default=None, ge=0, le=350)
 
 
 @router.post("/devices/{device_id}/simulation")

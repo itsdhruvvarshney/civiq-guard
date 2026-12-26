@@ -47,3 +47,7 @@ Native radar speed is stored only after the operator confirms the board is confi
 Local publisher downloads used during verification are ignored by Git under data/research-cache. The app seeds the structured references in data/references.json and works without that cache.
 
 The MoRTH national totals and highway shares were checked against the downloaded executive summary, PDF page 28. The WHO speed definition was checked on PDF page 42. The radar ASCII output was checked on PDF page 4. The publisher HTML copies confirm the WHO global estimate and Hi-Link model frequency.
+
+## Release demonstration evidence
+
+The optional jury optical clip is programmatically generated. Its clip asset and GPS points are SIMULATED_TELEMETRY. Its computed OpenCV metrics and derived images are VIDEO_INFERENCE on synthetic input. The input label appears in the evidence archive and the audit result. The generated observations remain distinct from government references, surveyed road conditions and trained object detection output. No synthetic coordinates are accepted as accurately measured field GPS.

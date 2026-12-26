@@ -2,6 +2,7 @@
 
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+from math import isfinite
 from pathlib import Path
 
 import cv2
@@ -67,7 +68,15 @@ def detections(model, frame):
             boxes.conf.cpu().tolist(),
             boxes.xyxy.cpu().tolist(),
         )
-        if model.names[int(label)] in TARGETS
+        if isfinite(label)
+        and model.names.get(int(label)) in TARGETS
+        and isfinite(track)
+        and isfinite(score)
+        and 0 <= score <= 1
+        and len(coords) == 4
+        and all(isfinite(value) for value in coords)
+        and coords[0] < coords[2]
+        and coords[1] < coords[3]
     ]
 
 
@@ -82,7 +91,7 @@ def candidate(tracks, shape, pair_history):
     flag = False
     for i, (a, x, y) in enumerate(roi):
         for b, u, v in roi[i + 1 :]:
-            if a["track"] is None or b["track"] is None:
+            if a["track"] is None or b["track"] is None or a["track"] == b["track"]:
                 continue
             distance = float(np.hypot(x - u, y - v))
             key = tuple(sorted([a["track"], b["track"]]))
