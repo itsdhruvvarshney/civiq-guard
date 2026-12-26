@@ -83,7 +83,13 @@ def test_consistency(client):
         assert risk["score"] == round(
             sum(d["weights"][key] * v for key, v in risk["inputs"].items()), 2
         )
-    assert len(d["references"]) == 4
+    assert {row["title"] for row in d["references"]} >= {
+        "Road Accidents in India 2024",
+        "Road traffic injuries",
+        "Speed management, second edition",
+        "HLK-LD2415H vehicle speed radar",
+        "HLK-LD2415H speed radar specification and protocol",
+    }
     assert all(r["source"] == "RESEARCH_REFERENCE" for r in d["references"])
     assert all(
         row["source"] == "SIMULATED_TELEMETRY"

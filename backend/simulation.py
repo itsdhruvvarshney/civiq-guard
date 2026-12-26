@@ -47,7 +47,9 @@ def passes(add, rng, segment, vehicles, profile):
     conflicts = 0
     for i in range(2 * rng.randint(3, 7)):
         night = i % 2
-        at = START + timedelta(days=i // 2, hours=11 * night, minutes=int(segment.km_start))
+        at = START + timedelta(
+            days=i // 2, hours=11 * night, minutes=int(segment.km_start)
+        )
         fleet = vehicles[i % len(vehicles)]
         counts = {
             "Car": max(1, round(rng.gauss(volume * 0.42, 2))),
@@ -64,7 +66,9 @@ def passes(add, rng, segment, vehicles, profile):
             original_filename=name,
             stored_filename=f"sim-{segment.run_id}-{name}",
             status="SIMULATED",
-            result_json=json.dumps(dict(visibility=visibility, classes=counts, source=SIM)),
+            result_json=json.dumps(
+                dict(visibility=visibility, classes=counts, source=SIM)
+            ),
         )
         add(EvidenceAsset, audit_id=audit.id, kind="Metadata only")
         add(ProcessingJob, audit_id=audit.id, engine="Scenario v1", status="COMPLETE")
@@ -95,7 +99,11 @@ def passes(add, rng, segment, vehicles, profile):
         conflicts += conflict
         if conflict or visibility < 45 or i == 0:
             kind = (
-                "Possible conflict" if conflict else "Low visibility" if visibility < 45 else "Exposure"
+                "Possible conflict"
+                if conflict
+                else "Low visibility"
+                if visibility < 45
+                else "Exposure"
             )
             detail = (
                 "Close approach during mixed traffic. Check separation."
@@ -120,7 +128,9 @@ def assess(add, segment, history, conflicts, speeds, threshold, curves):
     above = sum(v > threshold for v in speeds) / max(1, len(speeds))
     exposure = sum(sum(o.classes.values()) for o in history) / n
     inputs = dict(
-        hazard=round(100 * (0.6 * above + 0.4 * conflicts / n if speeds else conflicts / n)),
+        hazard=round(
+            100 * (0.6 * above + 0.4 * conflicts / n if speeds else conflicts / n)
+        ),
         visibility=round(100 - sum(night) / len(night)),
         geometry=90 if curves["candidate_count"] else 15,
         exposure=min(100, round(exposure * 3)),
@@ -172,7 +182,8 @@ def generate(db, seed):
         points = feature["geometry"]["coordinates"]
         length = round(
             sum(
-                math.hypot((x - u) * 98, (y - v) * 110.54) for (x, y), (u, v) in zip(points, points[1:])
+                math.hypot((x - u) * 98, (y - v) * 110.54)
+                for (x, y), (u, v) in zip(points, points[1:])
             ),
             2,
         )
@@ -206,7 +217,13 @@ def generate(db, seed):
                 basis="Survey radar baseline · verify power, mounting and approach sight lines.",
             )
             device, speeds = simulate_node(
-                add, rng, segment, plan, history, threshold + profile[0] + rng.uniform(-3, 3), threshold
+                add,
+                rng,
+                segment,
+                plan,
+                history,
+                threshold + profile[0] + rng.uniform(-3, 3),
+                threshold,
             )
             if deployed:
                 device.mode = "Feedback"
@@ -234,14 +251,23 @@ def generate(db, seed):
 
 
 def initialise():
-    Base.metadata.create_all(engine)
+    from .migrations import upgrade
+
+    with engine.begin() as connection:
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+        Base.metadata.create_all(connection)
+        upgrade(connection)
     with SessionLocal.begin() as db:
         db.execute(text("BEGIN IMMEDIATE"))
         if not db.get(SystemSetting, 1):
             generate(db, DEFAULT_SEED)
-        references = json.loads((ROOT / "data/references.json").read_text(encoding="utf-8-sig"))
+        references = json.loads(
+            (ROOT / "data/references.json").read_text(encoding="utf-8-sig")
+        )
         for item in references:
-            existing = db.scalar(select(ResearchReference).filter_by(title=item["title"]))
+            existing = db.scalar(
+                select(ResearchReference).filter_by(title=item["title"])
+            )
             if not existing:
                 db.add(ResearchReference(**item))
             else:

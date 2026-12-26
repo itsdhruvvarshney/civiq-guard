@@ -4,16 +4,123 @@ import { type Workspace, type Distribution, total, mean, cash, clock, date } fro
 import { Card, Bar, Table, Badge, Button, Empty } from './ui'
 import { Trend } from './Trend'
 
-const statuses = ['PROPOSED', 'AWAITING FIELD VERIFICATION', 'APPROVED', 'DEPLOYED', 'REJECTED']
+const statuses = [
+  'PROPOSED',
+  'AWAITING FIELD VERIFICATION',
+  'APPROVED',
+  'DEPLOYED',
+  'COMPLETED',
+  'REJECTED',
+]
 
 export function Plans({ data: d, mutate }: Workspace) {
   const [filter, change] = useState('')
-  const available = d.segments.filter((s) => !d.plans.some((p) => p.segment_id === s.id))
+  const categories = [
+    'Speed management',
+    'Road markings',
+    'Delineation and visibility',
+    'Lighting assessment',
+    'Vegetation and obstructions',
+    'Traffic calming feasibility',
+    'Curve warning and survey',
+    'Vulnerable road-user protection',
+  ]
+  const [category, setCategory] = useState(categories[0])
+  const [candidate, setCandidate] = useState('')
+  const [reason, setReason] = useState('')
+  const suggestions = d.segments
+    .filter((s) => s.risk_level === 'CRITICAL' || s.risk_level === 'HIGH')
+    .flatMap((s) => {
+      const revision = d.assessment_history.find((r) => r.segment_id === s.id)
+      const baseline = d.risks.find((r) => r.segment_id === s.id)
+      const evidence = revision?.dimensions || {}
+      const proposals = [
+        {
+          category: 'Speed management',
+          active: (evidence.speed ?? 0) >= 20,
+          reason: 'Radar samples exceed the screening threshold.',
+        },
+        {
+          category: 'Lighting assessment',
+          active: (evidence.visibility ?? 0) >= 45,
+          reason: 'Nighttime image evidence shows reduced photometric visibility.',
+        },
+        {
+          category: 'Curve warning and survey',
+          active: (evidence.curves ?? 0) >= 90 || Boolean(baseline?.curve_screen.candidate_count),
+          reason: 'Attributed or illustrative geometry meets the curve screening threshold.',
+        },
+        {
+          category: 'Vulnerable road-user protection',
+          active: (evidence.exposure ?? 0) >= 55,
+          reason: 'Repeated sampled exposure warrants a survey of vulnerable road users.',
+        },
+        {
+          category: 'Traffic calming feasibility',
+          active: (evidence.conflicts ?? 0) >= 40,
+          reason: 'Repeated potential interactions warrant a conflict review.',
+        },
+      ]
+      return proposals
+        .filter(
+          (p) =>
+            p.active &&
+            !d.plans.some((plan) => plan.segment_id === s.id && plan.category === p.category),
+        )
+        .map((p) => ({ ...p, road: s.road, segment: s.id, source: s.source }))
+    })
+  const available = d.segments.filter(
+    (s) => !d.plans.some((p) => p.segment_id === s.id && p.category === category),
+  )
   const rows = d.plans.filter((p) => !filter || p.status === filter)
   return (
     <div className="stack">
-      {available.length > 0 && (
-        <Card title="Propose a solar feedback node">
+      {suggestions.length > 0 && (
+        <Card title="Field survey recommendations">
+          <Table
+            headers={['Segment', 'Treatment to assess', 'Supporting indicator', 'Source', 'Action']}
+          >
+            {suggestions.map((p) => (
+              <tr key={p.segment + p.category}>
+                <td>{p.road}</td>
+                <td>{p.category}</td>
+                <td>{p.reason}</td>
+                <td>{p.source}</td>
+                <td>
+                  <Button
+                    onClick={() => {
+                      setCategory(p.category)
+                      setCandidate(p.segment)
+                      setReason(p.reason)
+                    }}
+                  >
+                    Use proposal
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+      )}
+      <Card
+        title="Propose a field intervention"
+        action={
+          <select
+            aria-label="Intervention category"
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value)
+              setCandidate('')
+              setReason('')
+            }}
+          >
+            {categories.map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+        }
+      >
+        {available.length ? (
           <form
             className="plan"
             onSubmit={(e) => {
@@ -24,12 +131,22 @@ export function Plans({ data: d, mutate }: Workspace) {
                 segment_id: fields.get('segment_id'),
                 quantity: Number(fields.get('quantity')),
                 unit_cost_inr: Number(fields.get('cost')),
+                category,
+                reason: fields.get('reason') || null,
               })
             }}
           >
             <label>
-              Unplanned road
-              <select required name="segment_id">
+              Candidate segment
+              <select
+                required
+                name="segment_id"
+                value={available.some((s) => s.id === candidate) ? candidate : available[0]?.id}
+                onChange={(e) => {
+                  setCandidate(e.target.value)
+                  setReason('')
+                }}
+              >
                 {available.map((s) => (
                   <option value={s.id} key={s.id}>
                     {s.road} · {s.risk_score}/100
@@ -53,10 +170,22 @@ export function Plans({ data: d, mutate }: Workspace) {
                 placeholder="Estimate"
               />
             </label>
+            <label>
+              Reason for field review
+              <input
+                name="reason"
+                minLength={5}
+                maxLength={500}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
             <Button className="primary">Add proposal</Button>
           </form>
-        </Card>
-      )}
+        ) : (
+          <Empty>Every segment already has a proposal in this category.</Empty>
+        )}
+      </Card>
       <Card
         title="Deployment plan"
         action={
@@ -89,6 +218,8 @@ export function Plans({ data: d, mutate }: Workspace) {
                   quantity: Number(form.get('quantity')),
                   unit_cost_inr: Number(form.get('cost')),
                   status: form.get('status'),
+                  assignee: form.get('assignee'),
+                  completion_notes: form.get('completion_notes'),
                 },
                 'PATCH',
               )
@@ -98,6 +229,29 @@ export function Plans({ data: d, mutate }: Workspace) {
               <strong>{d.segments.find((s) => s.id === p.segment_id)?.road}</strong>
               <p>{p.title}</p>
               <p>{p.basis}</p>
+              <Badge>{p.source}</Badge>{' '}
+              <a href={'#map?segment=' + encodeURIComponent(p.segment_id)}>
+                Supporting segment evidence
+              </a>
+              {p.completed_result && (
+                <p>
+                  Completion comparison · {p.completed_result.source} · {p.completed_result.before.n}{' '}
+                  before and {p.completed_result.after.n} after speed samples.{' '}
+                  <a href="#impact">Review impact</a>
+                </p>
+              )}
+              <label>
+                Assigned engineer
+                <input name="assignee" defaultValue={p.assignee ?? ''} maxLength={80} />
+              </label>
+              <label>
+                Inspection / completion notes
+                <input
+                  name="completion_notes"
+                  defaultValue={p.completion_notes ?? ''}
+                  maxLength={1200}
+                />
+              </label>
             </div>
             <label>
               Quantity
@@ -323,85 +477,87 @@ export function Verification({ data: d }: Workspace) {
         changes. The scenario assumes a speed response. Field effectiveness remains unmeasured.
       </div>
       <div className="pair">
-        {d.verification.map((row) => {
-          const node = d.devices.find((n) => n.id === row.device_id)!
-          const passes = d.observations
-            .filter((o) => o.segment_id === node.segment_id)
-            .sort((a, b) => a.observed_at.localeCompare(b.observed_at))
-          const windows = [passes.slice(0, passes.length / 2), passes.slice(passes.length / 2)]
-          // Device logs and GPS audits share the same fixed observation windows.
-          const history = d.telemetry.filter((t) => t.device_id === node.id)
-          const warnings = windows.map((period) =>
-            total(
-              history
-                .filter((t) => period.some((o) => o.observed_at === t.observed_at))
-                .map((t) => t.warnings),
-            ),
-          )
-          const flags = windows.map(
-            (rows) =>
-              d.events.filter(
-                (e) =>
-                  e.event_type === 'Possible conflict' && rows.some((o) => o.id === e.observation_id),
-              ).length,
-          )
-          const a = row.before,
-            b = row.after
-          return (
-            <Card
-              key={row.id}
-              title={d.segments.find((s) => s.id === node.segment_id)?.road}
-              action={<Badge>{node.code}</Badge>}
-            >
-              <p>Speed distribution · km/h · counts per bin · amber before, teal after</p>
-              <DistributionBars before={a} after={b} />
-              <Table headers={['Survey metric', 'Before', 'After']}>
-                <tr>
-                  <td>Observation windows</td>
-                  <td colSpan={2}>{history.length / 2} per period</td>
-                </tr>
-                <tr>
-                  <td>Conflict flags / passes</td>
-                  <td>
-                    {flags[0]} / {windows[0].length}
-                  </td>
-                  <td>
-                    {flags[1]} / {windows[1].length}
-                  </td>
-                </tr>
-                <tr>
-                  <td>Warnings</td>
-                  {warnings.map((count, i) => (
-                    <td key={i}>{count}</td>
-                  ))}
-                </tr>
-                <tr>
-                  <td>Radar samples</td>
-                  <td>{a.n}</td>
-                  <td>{b.n}</td>
-                </tr>
-                <tr>
-                  <td>Mean · km/h</td>
-                  <td>{a.mean}</td>
-                  <td>{b.mean}</td>
-                </tr>
-                <tr>
-                  <td>85th percentile · km/h</td>
-                  <td>{a.p85}</td>
-                  <td>{b.p85}</td>
-                </tr>
-                <tr>
-                  <td>Above {node.threshold} km/h</td>
-                  <td>{((100 * a.above) / a.n).toFixed(1)}%</td>
-                  <td>{((100 * b.above) / b.n).toFixed(1)}%</td>
-                </tr>
-              </Table>
-              <div className="note">
-                Mean change <b>{(b.mean - a.mean).toFixed(1)} km/h</b> · {row.source}
-              </div>
-            </Card>
-          )
-        })}
+        {d.verification
+          .filter((row) => row.before.n && row.after.n)
+          .map((row) => {
+            const node = d.devices.find((n) => n.id === row.device_id)!
+            const passes = d.observations
+              .filter((o) => o.segment_id === node.segment_id)
+              .sort((a, b) => a.observed_at.localeCompare(b.observed_at))
+            const windows = [passes.slice(0, passes.length / 2), passes.slice(passes.length / 2)]
+            // Device logs and GPS audits share the same fixed observation windows.
+            const history = d.telemetry.filter((t) => t.device_id === node.id)
+            const warnings = windows.map((period) =>
+              total(
+                history
+                  .filter((t) => period.some((o) => o.observed_at === t.observed_at))
+                  .map((t) => t.warnings),
+              ),
+            )
+            const flags = windows.map(
+              (rows) =>
+                d.events.filter(
+                  (e) =>
+                    e.event_type === 'Possible conflict' && rows.some((o) => o.id === e.observation_id),
+                ).length,
+            )
+            const a = row.before,
+              b = row.after
+            return (
+              <Card
+                key={row.id}
+                title={d.segments.find((s) => s.id === node.segment_id)?.road}
+                action={<Badge>{node.code}</Badge>}
+              >
+                <p>Speed distribution · km/h · counts per bin · amber before, teal after</p>
+                <DistributionBars before={a} after={b} />
+                <Table headers={['Survey metric', 'Before', 'After']}>
+                  <tr>
+                    <td>Observation windows</td>
+                    <td colSpan={2}>{history.length / 2} per period</td>
+                  </tr>
+                  <tr>
+                    <td>Conflict flags / passes</td>
+                    <td>
+                      {flags[0]} / {windows[0].length}
+                    </td>
+                    <td>
+                      {flags[1]} / {windows[1].length}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Warnings</td>
+                    {warnings.map((count, i) => (
+                      <td key={i}>{count}</td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td>Radar samples</td>
+                    <td>{a.n}</td>
+                    <td>{b.n}</td>
+                  </tr>
+                  <tr>
+                    <td>Mean · km/h</td>
+                    <td>{a.mean}</td>
+                    <td>{b.mean}</td>
+                  </tr>
+                  <tr>
+                    <td>85th percentile · km/h</td>
+                    <td>{a.p85}</td>
+                    <td>{b.p85}</td>
+                  </tr>
+                  <tr>
+                    <td>Above {node.threshold} km/h</td>
+                    <td>{((100 * a.above) / a.n).toFixed(1)}%</td>
+                    <td>{((100 * b.above) / b.n).toFixed(1)}%</td>
+                  </tr>
+                </Table>
+                <div className="note">
+                  Mean change <b>{(b.mean - a.mean).toFixed(1)} km/h</b> · {row.source}
+                </div>
+              </Card>
+            )
+          })}
       </div>
       {!d.verification.length && <Empty>No comparison windows yet.</Empty>}
       <Trend data={d} />

@@ -4,7 +4,15 @@ import { Brand, Button } from './ui'
 import { request } from './api'
 import type { Session } from './domain'
 
-export function Login({ setup, done }: { setup: boolean; done: (s: Session) => void }) {
+export function Login({
+  setup,
+  demo,
+  done,
+}: {
+  setup: boolean
+  demo: boolean
+  done: (s: Session) => void
+}) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   return (
@@ -48,35 +56,56 @@ export function Login({ setup, done }: { setup: boolean; done: (s: Session) => v
         }}
       >
         <small>OPERATOR ACCESS</small>
-        <h1>{setup ? 'Set up workspace' : 'Welcome back'}</h1>
-        <p>{setup ? 'Create the local account for this machine.' : 'Sign in to CIVIQ GUARD.'}</p>
-        <label>
-          <UserRound size={15} /> Operator name
-          <input
-            name="name"
-            autoComplete="username"
-            required
-            pattern="[a-zA-Z0-9_.\-]{2,40}"
-            title="2–40 letters, digits, dots, underscores or hyphens"
-          />
-        </label>
-        <label>
-          <LockKeyhole size={15} /> Password
-          <input
-            name="password"
-            type="password"
-            autoComplete={setup ? 'new-password' : 'current-password'}
-            required
-            minLength={8}
-            maxLength={128}
-            placeholder="At least 8 characters"
-          />
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <Button className="primary" disabled={busy}>
-          {busy ? 'Checking…' : setup ? 'Create account & sign in' : 'Sign in'}
-          <ArrowRight />
-        </Button>
+        {demo && (
+          <Button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              try {
+                done(await request<Session>('/auth/demo', 'POST'))
+              } catch (error) {
+                setError((error as Error).message)
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            Enter jury demo
+          </Button>
+        )}
+        <fieldset hidden={demo} disabled={demo}>
+          <h1>{setup ? 'Set up workspace' : 'Welcome back'}</h1>
+          <p>{setup ? 'Create the local account for this machine.' : 'Sign in to CIVIQ GUARD.'}</p>
+          <label>
+            <UserRound size={15} /> Operator name
+            <input
+              name="name"
+              autoComplete="username"
+              required
+              pattern="[a-zA-Z0-9_.\-]{2,40}"
+              title="2–40 letters, digits, dots, underscores or hyphens"
+            />
+          </label>
+          <label>
+            <LockKeyhole size={15} /> Password
+            <input
+              name="password"
+              type="password"
+              autoComplete={setup ? 'new-password' : 'current-password'}
+              required
+              minLength={8}
+              maxLength={128}
+              placeholder="At least 8 characters"
+            />
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <Button className="primary" disabled={busy}>
+            {busy ? 'Checking…' : setup ? 'Create account & sign in' : 'Sign in'}
+            <ArrowRight />
+          </Button>
+        </fieldset>
       </form>
     </main>
   )

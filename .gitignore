@@ -16,3 +16,6 @@ models/*.pt
 frontend/.env.local
 
 data/*.db-*
+
+/data/research-cache/
+/data/jury/

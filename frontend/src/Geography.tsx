@@ -44,14 +44,23 @@ export function RoadMap({
   selected,
   gps = false,
   layer = 'Priority',
+  start = '',
+  end = '',
 }: {
   data: Workspace['data']
   select: (s: Segment) => void
   selected?: Segment
   gps?: boolean
   layer?: string
+  start?: string
+  end?: string
 }) {
-  const bounds = useMemo(() => latLngBounds(d.segments.flatMap(lines)), [d.active])
+  const extent = d.segments.map((s) => s.id).join(',')
+  const bounds = useMemo(() => latLngBounds(d.segments.flatMap(lines)), [d.active, extent])
+  const dateMatch = (at: string) =>
+    (!start || at.slice(0, 10) >= start) && (!end || at.slice(0, 10) <= end)
+  const segmentIds = new Set(d.segments.map((s) => s.id))
+  const points = d.observations.filter((o) => segmentIds.has(o.segment_id) && dateMatch(o.observed_at))
   if (!bounds.isValid()) return <Empty>No segment geometry available.</Empty>
   return (
     <div className="map">
@@ -85,17 +94,53 @@ export function RoadMap({
         {d.segments.map((s) => {
           const color = levelColor(s.risk_level)
           const deployed = d.devices.some((n) => n.segment_id === s.id && n.mode === 'Feedback')
-          const risk = d.risks.find((r) => r.segment_id === s.id)!
+          const risk = d.risks.find((r) => r.segment_id === s.id)
+          const nodeIds = new Set(d.devices.filter((n) => n.segment_id === s.id).map((n) => n.id))
+          const windowIds = new Set(
+            d.telemetry
+              .filter((t) => nodeIds.has(t.device_id) && dateMatch(t.observed_at))
+              .map((t) => t.id),
+          )
+          const byLayer: Record<string, number> = {
+            Conflicts: d.events.filter(
+              (e) =>
+                e.segment_id === s.id &&
+                dateMatch(e.observed_at) &&
+                e.event_type.toLowerCase().includes('conflict'),
+            ).length,
+            Visibility: d.events.filter(
+              (e) =>
+                e.segment_id === s.id &&
+                dateMatch(e.observed_at) &&
+                e.event_type.toLowerCase().includes('visibility'),
+            ).length,
+            Curves:
+              risk?.curve_screen.candidate_count ??
+              Number(
+                (d.assessment_history.find((r) => r.segment_id === s.id)?.dimensions.curves ?? 0) >= 90,
+              ),
+            Radar:
+              d.speeds.filter((r) => windowIds.has(r.telemetry_id)).length +
+              d.gateway_readings.filter(
+                (r) =>
+                  nodeIds.has(r.device_id) &&
+                  dateMatch(r.timestamp) &&
+                  r.source === 'LIVE_HARDWARE' &&
+                  r.readings.radar_speed_kmh !== undefined,
+              ).length,
+            Interventions: d.plans.filter((p) => p.segment_id === s.id).length,
+          }
           const label =
             layer === 'Nodes'
               ? deployed
-                ? 'ON'
+                ? 'F'
                 : d.devices.some((n) => n.segment_id === s.id)
                   ? 'S'
                   : '–'
               : layer === 'Coverage'
-                ? risk.passes
-                : Math.round(s.risk_score)
+                ? points.filter((o) => o.segment_id === s.id).length +
+                  d.frames.filter((f) => f.segment_id === s.id && dateMatch(f.timestamp)).length
+                : (byLayer[layer] ?? (s.risk_level === 'UNASSESSED' ? '—' : Math.round(s.risk_score)))
           const tone =
             layer === 'Coverage'
               ? '#21677a'
@@ -130,8 +175,45 @@ export function RoadMap({
             </Fragment>
           )
         })}
+        {layer === 'Nodes' &&
+          d.devices
+            .filter((n) => segmentIds.has(n.segment_id))
+            .map((n) => {
+              const road = d.segments.find((s) => s.id === n.segment_id)!
+              const point: LatLngTuple =
+                n.latitude === null || n.longitude === null ? centre(road) : [n.latitude, n.longitude]
+              return (
+                <CircleMarker
+                  key={n.id}
+                  center={point}
+                  radius={7}
+                  pathOptions={{ color: '#fff', fillColor: '#175e88', fillOpacity: 1 }}
+                >
+                  <Popup>
+                    {n.name || n.code} · {n.source}
+                  </Popup>
+                </CircleMarker>
+              )
+            })}
         {gps &&
-          d.observations.map((o) => (
+          [...new Set(d.gps_points.map((p) => p.audit_id))].map((id) => {
+            const track = d.gps_points
+              .filter((p) => p.audit_id === id && dateMatch(p.timestamp))
+              .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+            return (
+              track.length > 1 && (
+                <Polyline
+                  key={id}
+                  positions={track.map((p) => [p.latitude, p.longitude])}
+                  pathOptions={{ dashArray: '5 6', color: '#2f79af', weight: 3 }}
+                >
+                  <Popup>Uploaded GPS trace · Audit {id} · VIDEO_INFERENCE</Popup>
+                </Polyline>
+              )
+            )
+          })}
+        {gps &&
+          points.map((o) => (
             <CircleMarker
               key={o.id}
               center={[o.latitude, o.longitude]}
@@ -148,7 +230,7 @@ export function RoadMap({
         <Controls bounds={bounds} />
       </MapContainer>
       <div className="mapNote">
-        <MapPin size={14} /> Illustrative network
+        <MapPin size={14} /> Local road network
       </div>
       <div className="mapLegend">
         {layer === 'Priority' ? (
@@ -159,8 +241,10 @@ export function RoadMap({
           </>
         ) : layer === 'Coverage' ? (
           'Fleet passes'
-        ) : (
+        ) : layer === 'Nodes' ? (
           'ON · feedback / S · survey / – · no node'
+        ) : (
+          layer + ' per segment'
         )}
       </div>
     </div>
@@ -208,18 +292,73 @@ function Imported({ data: d }: Pick<Workspace, 'data'>) {
   )
 }
 
-export function Geography({ data: d, mutate }: Workspace) {
-  const [id, setId] = useState('')
+export function Geography({ data: d, mutate, session }: Workspace) {
+  const [id, setId] = useState(new URLSearchParams(location.hash.split('?')[1]).get('segment') || '')
+  useEffect(() => {
+    const searchRoad = () => {
+      const id = new URLSearchParams(location.hash.split('?')[1]).get('segment')
+      if (id) setId(id)
+    }
+    window.addEventListener('hashchange', searchRoad)
+    return () => window.removeEventListener('hashchange', searchRoad)
+  }, [])
+  const [source, setSource] = useState('')
+  const [corridor, setCorridor] = useState('')
+  const [category, setCategory] = useState('')
+  const [start, setStart] = useState('')
+  const [end, setEnd] = useState('')
   const [layer, setLayer] = useState('Priority')
   const [gps, setGPS] = useState(false)
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
-  const selected = d.segments.find((s) => s.id === id) || d.segments[0]
-  const rows = d.segments.filter((s) =>
-    (s.road + s.id).toLowerCase().includes(search.trim().toLowerCase()),
+  const rows = d.segments.filter(
+    (s) =>
+      (!source || s.source === source) &&
+      (!corridor || s.corridor === corridor) &&
+      (!category || s.category === category) &&
+      (s.road + s.id).toLowerCase().includes(search.trim().toLowerCase()),
   )
+  const selected = rows.find((s) => s.id === id) ?? rows[0]
   return (
     <div className="stack">
+      <Card title="Map filters">
+        <div className="row">
+          <label>
+            Source
+            <select value={source} onChange={(e) => setSource(e.target.value)}>
+              <option value="">All geometry</option>
+              <option>SIMULATED_TELEMETRY</option>
+              <option>OPEN_MAP_REFERENCE</option>
+            </select>
+          </label>
+          <label>
+            Corridor
+            <select value={corridor} onChange={(e) => setCorridor(e.target.value)}>
+              <option value="">All corridors</option>
+              {[...new Set(d.segments.map((s) => s.corridor))].map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Category
+            <select value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">All roads</option>
+              {[...new Set(d.segments.map((s) => s.category))].map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Observations from
+            <input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+          </label>
+          <label>
+            Through
+            <input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+          </label>
+        </div>
+      </Card>
       <div className="split">
         <div className="stack">
           <Card
@@ -229,11 +368,24 @@ export function Geography({ data: d, mutate }: Workspace) {
                 <option>Priority</option>
                 <option>Coverage</option>
                 <option>Nodes</option>
+                <option>Conflicts</option>
+                <option>Visibility</option>
+                <option>Curves</option>
+                <option>Radar</option>
+                <option>Interventions</option>
               </select>
             }
             style="mapCard large"
           >
-            <RoadMap data={d} selected={selected} select={(s) => setId(s.id)} layer={layer} gps={gps} />
+            <RoadMap
+              data={{ ...d, segments: rows }}
+              selected={selected}
+              select={(s) => setId(s.id)}
+              layer={layer}
+              gps={gps}
+              start={start}
+              end={end}
+            />
             <label className="row pad">
               <input type="checkbox" checked={gps} onChange={(e) => setGPS(e.target.checked)} /> GPS
               observation points · repeated passes overlap
@@ -254,10 +406,61 @@ export function Geography({ data: d, mutate }: Workspace) {
             {!rows.length && <Empty>No matching roads.</Empty>}
           </Card>
         </div>
-        <Card title={selected.road}>
-          <Evidence data={d} segment={selected} />
-        </Card>
+        {selected ? (
+          <Card title={selected.road}>
+            <Evidence data={d} segment={selected} />
+          </Card>
+        ) : (
+          <Empty>No matching segments.</Empty>
+        )}
       </div>
+      {!session.demo && (
+        <Card title="Register reference corridor">
+          <form
+            className="auditGrid"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              const fields = new FormData(e.currentTarget)
+              const file = fields.get('geometry') as File
+              try {
+                if (file.size > 5000000) throw Error('Choose a GeoJSON file under 5 MB.')
+                await mutate('/geometry/roads', {
+                  corridor: fields.get('corridor'),
+                  category: fields.get('category'),
+                  attribution: fields.get('attribution'),
+                  geometry: JSON.parse(await file.text()),
+                })
+              } catch (err) {
+                setError((err as Error).message)
+              }
+            }}
+          >
+            <label>
+              Corridor
+              <input required name="corridor" minLength={2} maxLength={100} />
+            </label>
+            <label>
+              Road category
+              <input required name="category" minLength={2} maxLength={50} />
+            </label>
+            <label>
+              Source attribution
+              <input
+                required
+                name="attribution"
+                minLength={3}
+                maxLength={180}
+                placeholder="Publisher and edition"
+              />
+            </label>
+            <label>
+              Reference road lines
+              <input type="file" name="geometry" accept=".geojson,.json" required />
+            </label>
+            <Button>Register reference roads</Button>
+          </form>
+        </Card>
+      )}
       <Card
         title="Screen local geometry"
         action={

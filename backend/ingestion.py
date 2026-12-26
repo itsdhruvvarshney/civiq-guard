@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
-from .database import DATA_DIR, get_db
+from .database import DATA_DIR, DEMO, get_db
 from .field import EvidenceAsset
 from .models import Audit
 
@@ -38,7 +38,11 @@ def get_audits(db: Session = Depends(get_db)):
 
 
 @router.post("/api/audits/upload")
-async def upload_audit_video(file: UploadFile = File(...), db: Session = Depends(get_db)):
+async def upload_audit_video(
+    file: UploadFile = File(...), db: Session = Depends(get_db)
+):
+    if DEMO:
+        raise HTTPException(403, "Use the private workspace for original footage.")
     original_name = Path(file.filename or "road-video").name
     suffix = Path(original_name).suffix.lower()
     if suffix not in ALLOWED_VIDEO_EXTENSIONS:
@@ -55,7 +59,8 @@ async def upload_audit_video(file: UploadFile = File(...), db: Session = Depends
                 written += len(chunk)
                 if written > MAX_UPLOAD_BYTES:
                     raise HTTPException(
-                        status_code=413, detail="Video exceeds the 250 MB prototype upload limit."
+                        status_code=413,
+                        detail="Video exceeds the 250 MB prototype upload limit.",
                     )
                 output.write(chunk)
     except Exception:

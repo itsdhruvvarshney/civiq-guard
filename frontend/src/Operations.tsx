@@ -4,10 +4,11 @@ import { Card, Badge, Button, Empty, Table } from './ui'
 import { type Workspace, date, clock } from './domain'
 import { Scenarios } from './Scenarios'
 
-export function Safety({ data: d, mutate }: Workspace) {
+export function Safety({ data: d, mutate, session }: Workspace) {
   const [filter, choose] = useState('')
+  const [location, setLocation] = useState('')
   const rows = d.incidents.filter((i) => !filter || i.status === filter)
-  const states = ['PENDING REVIEW', 'VERIFIED', 'FALSE ALERT', 'CLOSED']
+  const states = ['PENDING REVIEW', 'ACKNOWLEDGED', 'VERIFIED', 'FALSE ALERT', 'CLOSED']
   return (
     <div className="split">
       <Card
@@ -24,14 +25,39 @@ export function Safety({ data: d, mutate }: Workspace) {
         {rows.map((i) => (
           <div className="line stack" key={i.id}>
             <div className="flex">
-              <h3>{i.incident_type}</h3>
+              <h3>
+                #{i.id} · {i.incident_type}
+              </h3>
               <Badge>{i.severity}</Badge>
             </div>
             <strong>{i.location_label}</strong>
             <p>{i.details}</p>
+            {i.contact && <p>Callback {i.contact}</p>}
+            {i.latitude !== null && (
+              <p>
+                Reported coordinates {i.latitude}, {i.longitude}
+              </p>
+            )}
+            <form
+              className="row"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void mutate(
+                  '/incidents/' + i.id,
+                  { status: i.status, resolution: new FormData(e.currentTarget).get('resolution') },
+                  'PATCH',
+                )
+              }}
+            >
+              <label>
+                Resolution notes
+                <input name="resolution" maxLength={1200} defaultValue={i.resolution || ''} />
+              </label>
+              <Button>Save notes</Button>
+            </form>
             <div className="flex">
               <div>
-                <p>Local exercise · {i.source}</p>
+                <p>Local alert · {i.source}</p>
                 <p>
                   {date(i.created_at)} · {clock(i.created_at)} UTC
                 </p>
@@ -57,29 +83,40 @@ export function Safety({ data: d, mutate }: Workspace) {
         ))}
         {!rows.length && <Empty>No items in this queue.</Empty>}
       </Card>
-      <Card title="Manual SOS exercise" action={<Siren />}>
+      <Card title="Manual SOS" action={<Siren />}>
         <form
           className="stack"
           onSubmit={async (e) => {
             e.preventDefault()
             const form = e.currentTarget
             const values = Object.fromEntries(new FormData(e.currentTarget))
-            const segment = d.segments.find((s) => s.id === values.segment_id)!
-            if (await mutate('/incidents/sos', { ...values, location_label: segment.road })) {
+            const segment = d.segments.find((s) => s.id === values.segment_id)
+            const { exercise, ...details } = values
+            const latitude = values.latitude ? Number(values.latitude) : null
+            const longitude = values.longitude ? Number(values.longitude) : null
+            if (
+              await mutate('/incidents/sos', {
+                ...details,
+                exercise: session.demo || exercise !== 'reported',
+                latitude,
+                longitude,
+                segment_id: values.segment_id || null,
+                location_label: values.location_label || segment?.road || 'Location not verified',
+              })
+            ) {
               form.reset()
               choose('')
             }
           }}
         >
           <div className="note">
-            <strong>Local test only</strong>
-            <p>
-              This action adds a simulation record for human review. No emergency service receives it.
-            </p>
+            <strong>Local review queue</strong>
+            <p>This alert stays on this machine. Call emergency services directly if help is needed.</p>
           </div>
           <label>
             Road segment
             <select name="segment_id">
+              <option value="">Manual location</option>
               {d.segments.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.road}
@@ -87,6 +124,63 @@ export function Safety({ data: d, mutate }: Workspace) {
               ))}
             </select>
           </label>
+          <label>
+            Location description
+            <input name="location_label" maxLength={180} />
+          </label>
+          <div className="row">
+            <label>
+              Latitude
+              <input name="latitude" type="number" min={-90} max={90} step="any" />
+            </label>
+            <label>
+              Longitude
+              <input name="longitude" type="number" min={-180} max={180} step="any" />
+            </label>
+          </div>
+          {!session.demo && (
+            <label>
+              Alert type
+              <select name="exercise">
+                <option value="exercise">Practice</option>
+                <option value="reported">Operator-reported alert</option>
+              </select>
+            </label>
+          )}
+          <Button
+            type="button"
+            onClick={(e) => {
+              const form = e.currentTarget.closest('form')
+              if (!navigator.geolocation || !form) {
+                setLocation('Location unavailable. Enter coordinates manually.')
+                return
+              }
+              setLocation('Requesting device location…')
+              navigator.geolocation.getCurrentPosition(
+                ({ coords }) => {
+                  const lat = form.elements.namedItem('latitude') as HTMLInputElement
+                  const lon = form.elements.namedItem('longitude') as HTMLInputElement
+                  lat.value = coords.latitude.toFixed(6)
+                  lon.value = coords.longitude.toFixed(6)
+                  setLocation(
+                    'Location supplied by this device. Accuracy ±' + Math.round(coords.accuracy) + ' m.',
+                  )
+                },
+                () => setLocation('Location unavailable. Enter coordinates manually.'),
+                { timeout: 8000 },
+              )
+            }}
+          >
+            Use current location
+          </Button>
+          {location && <p role="status">{location}</p>}
+          <label>
+            Optional callback contact
+            <input name="contact" type="tel" maxLength={80} />
+          </label>
+          <a className="btn" href="tel:112">
+            Call emergency services · India 112
+          </a>
           <label>
             Severity
             <select name="severity">
@@ -140,6 +234,39 @@ export function Research({ data: d }: Workspace) {
           for online follow-up. The values and notes are stored locally.
         </p>
       </Card>
+      <div className="pair">
+        <Card title="Screening methodology">
+          <p>
+            Video analysis samples road users, track interactions and photometric conditions. GPS and
+            attributed geometry associate findings with road segments.
+          </p>
+          <p>
+            Risk combines available exposure, conflict, radar speed, visibility and curve evidence.
+            Coverage shows missing measures. Inspect field conditions before choosing a treatment.
+          </p>
+          <p>
+            Impact reports compare observation periods with sample size and source visible. Road geometry
+            screens potential sharp curves for field survey.
+          </p>
+        </Card>
+        <Card title="Data dictionary">
+          <Table headers={['Source category', 'Record type']}>
+            {[
+              ['RESEARCH_REFERENCE', 'Published national, global and technical context'],
+              ['SIMULATED_TELEMETRY', 'Scenario audits, road users, radar and node readings'],
+              ['LIVE_HARDWARE', 'Validated gateway or instrument readings'],
+              ['VIDEO_INFERENCE', 'Local clip metrics, detections and aligned GPS'],
+              ['HUMAN_VERIFIED', 'Operator records and review actions'],
+              ['OPEN_MAP_REFERENCE', 'Attributed road linework and curve screening'],
+            ].map(([key, value]) => (
+              <tr key={key}>
+                <td>{key}</td>
+                <td>{value}</td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+      </div>
       {!rows.length && <Empty>No references match your query.</Empty>}
       {rows.map((r) => (
         <Card key={r.id} title={r.title} action={<Badge tone="green">{r.source}</Badge>}>
@@ -158,7 +285,9 @@ export function Research({ data: d }: Workspace) {
           <p>{r.limitations}</p>
           <details>
             <summary>Source URL</summary>
-            <code>{r.url}</code>
+            <a href={r.url} target="_blank" rel="noreferrer">
+              Read publisher source
+            </a>
           </details>
         </Card>
       ))}

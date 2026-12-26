@@ -8,11 +8,12 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
-from .database import get_db
+from .database import DEMO, get_db
 from .engines import RISK_WEIGHTS, calculate_risk_score, screen_geojson_curves
 from .entities import SIM
 from .field import GeometryScreen, Review
 from .models import Incident, Intervention, RoadEvent, Segment
+from .reports import cell
 from .schemas import IncidentUpdate, InterventionUpdate, RiskComponents, SOSCreate
 
 router = APIRouter()
@@ -87,6 +88,10 @@ def _incident_dict(item: Incident) -> dict[str, Any]:
         "status": item.status,
         "location_label": item.location_label,
         "details": item.details,
+        "latitude": item.latitude,
+        "longitude": item.longitude,
+        "contact": item.contact,
+        "resolution": item.resolution,
         "source": item.source,
         "run_id": item.run_id,
         "created_at": _now_iso(item.created_at),
@@ -104,7 +109,9 @@ def overview(db: Session = Depends(get_db)):
         for level in ["HIGH", "MODERATE", "LOW"]
     }
     total_km = round(sum(s.length_km for s in segments), 2)
-    avg_score = round(sum(s.risk_score for s in segments) / len(segments), 1) if segments else 0
+    avg_score = (
+        round(sum(s.risk_score for s in segments) / len(segments), 1) if segments else 0
+    )
     return {
         "segments_total": len(segments),
         "high_risk_segments": by_level["HIGH"],
@@ -114,7 +121,9 @@ def overview(db: Session = Depends(get_db)):
         "incidents_open": sum(1 for i in incidents if i.status == "PENDING REVIEW"),
         "incidents_total": len(incidents),
         "interventions_total": len(interventions),
-        "interventions_deployed": sum(1 for i in interventions if i.status == "DEPLOYED"),
+        "interventions_deployed": sum(
+            1 for i in interventions if i.status == "DEPLOYED"
+        ),
         "total_demo_length_km": total_km,
         "average_priority_score": avg_score,
         "dataset_label": "ILLUSTRATIVE DEMO DATA"
@@ -147,7 +156,9 @@ def get_segment(segment_id: str, db: Session = Depends(get_db)):
     ]
     result["interventions"] = [
         _intervention_dict(i)
-        for i in db.scalars(select(Intervention).where(Intervention.segment_id == segment_id)).all()
+        for i in db.scalars(
+            select(Intervention).where(Intervention.segment_id == segment_id)
+        ).all()
     ]
     return result
 
@@ -155,14 +166,18 @@ def get_segment(segment_id: str, db: Session = Depends(get_db)):
 @router.get("/api/events")
 def get_events(limit: int = 50, db: Session = Depends(get_db)):
     rows = db.scalars(
-        select(RoadEvent).order_by(desc(RoadEvent.observed_at)).limit(min(max(limit, 1), 200))
+        select(RoadEvent)
+        .order_by(desc(RoadEvent.observed_at))
+        .limit(min(max(limit, 1), 200))
     ).all()
     return {"items": [_event_dict(e) for e in rows]}
 
 
 @router.get("/api/interventions")
 def get_interventions(db: Session = Depends(get_db)):
-    rows = db.scalars(select(Intervention).order_by(Intervention.segment_id, Intervention.id)).all()
+    rows = db.scalars(
+        select(Intervention).order_by(Intervention.segment_id, Intervention.id)
+    ).all()
     return {"items": [_intervention_dict(i) for i in rows]}
 
 
@@ -175,12 +190,29 @@ def update_intervention(
         raise HTTPException(status_code=404, detail="Intervention not found")
     if not payload.model_dump(exclude_none=True):
         raise HTTPException(422, "Supply a quantity, unit cost or decision.")
+    if payload.assignee is not None:
+        item.assignee = payload.assignee
+    if payload.completion_notes is not None:
+        item.completion_notes = payload.completion_notes
     if payload.status is not None:
-        allowed = {"PROPOSED", "AWAITING FIELD VERIFICATION", "APPROVED", "DEPLOYED", "REJECTED"}
+        allowed = {
+            "PROPOSED",
+            "AWAITING FIELD VERIFICATION",
+            "APPROVED",
+            "DEPLOYED",
+            "REJECTED",
+            "COMPLETED",
+        }
         if payload.status not in allowed:
             raise HTTPException(
-                status_code=422, detail=f"Status must be one of: {', '.join(sorted(allowed))}"
+                status_code=422,
+                detail=f"Status must be one of: {', '.join(sorted(allowed))}",
             )
+        if payload.status == "COMPLETED" and item.status != "COMPLETED":
+            from .verification import record_completion
+
+            item.completed_at = datetime.now(timezone.utc).replace(tzinfo=None)
+            record_completion(db, item)
         item.status = payload.status
     if payload.quantity is not None:
         item.quantity = payload.quantity
@@ -207,18 +239,32 @@ def get_incidents(db: Session = Depends(get_db)):
 
 
 @router.post("/api/incidents/sos")
-def create_test_sos(payload: SOSCreate, db: Session = Depends(get_db)):
+def create_sos(payload: SOSCreate, db: Session = Depends(get_db)):
     if payload.segment_id is not None and not db.get(Segment, payload.segment_id):
         raise HTTPException(status_code=404, detail="Segment not found")
+    if (payload.latitude is None) != (payload.longitude is None):
+        raise HTTPException(422, "Enter both coordinates.")
+    exercise = DEMO or payload.exercise
+    if not exercise and not (
+        payload.latitude is not None
+        or payload.segment_id
+        or payload.location_label != "Location not verified"
+    ):
+        raise HTTPException(422, "Enter the location for the reported alert.")
     incident = Incident(
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        contact=payload.contact,
         run_id=db.info["run"],
-        incident_type="Manual SOS — test event",
+        incident_type="Manual SOS — test event"
+        if exercise
+        else "Manual SOS — operator report",
         segment_id=payload.segment_id,
         severity=payload.severity.upper(),
         status="PENDING REVIEW",
         location_label=payload.location_label,
         details=payload.details,
-        source=SIM,
+        source=SIM if exercise else "HUMAN_VERIFIED",
     )
     db.add(incident)
     db.flush()
@@ -235,23 +281,28 @@ def create_test_sos(payload: SOSCreate, db: Session = Depends(get_db)):
     db.refresh(incident)
     return {
         **_incident_dict(incident),
-        "provenance": SIM,
-        "source": "LOCAL TEST — NO DISPATCH",
-        "notice": "Test event stored locally only. No emergency service, police, ambulance, or external contact was notified.",
+        "provenance": incident.source,
+        "source": "LOCAL TEST — NO DISPATCH" if exercise else incident.source,
+        "notice": "Alert stored locally for review. No emergency service was notified. Call emergency services directly if help is needed.",
     }
 
 
 @router.patch("/api/incidents/{incident_id}")
-def update_incident(incident_id: int, payload: IncidentUpdate, db: Session = Depends(get_db)):
+def update_incident(
+    incident_id: int, payload: IncidentUpdate, db: Session = Depends(get_db)
+):
     item = db.get(Incident, incident_id)
     if not item:
         raise HTTPException(status_code=404, detail="Incident not found")
-    allowed = {"PENDING REVIEW", "VERIFIED", "FALSE ALERT", "CLOSED"}
+    allowed = {"PENDING REVIEW", "ACKNOWLEDGED", "VERIFIED", "FALSE ALERT", "CLOSED"}
     if payload.status not in allowed:
         raise HTTPException(
-            status_code=422, detail=f"Status must be one of: {', '.join(sorted(allowed))}"
+            status_code=422,
+            detail=f"Status must be one of: {', '.join(sorted(allowed))}",
         )
     item.status = payload.status
+    if payload.resolution is not None:
+        item.resolution = payload.resolution
     db.add(
         Review(
             source="HUMAN_VERIFIED",
@@ -267,22 +318,38 @@ def update_incident(incident_id: int, payload: IncidentUpdate, db: Session = Dep
 
 
 @router.post("/api/geometry/screen")
-def upload_and_screen_geometry(payload: dict[str, Any] = Body(...), db: Session = Depends(get_db)):
+def upload_and_screen_geometry(
+    payload: dict[str, Any] = Body(...), db: Session = Depends(get_db)
+):
     if payload.get("type") not in {"FeatureCollection", "Feature"}:
-        raise HTTPException(status_code=422, detail="Expected a GeoJSON Feature or FeatureCollection.")
+        raise HTTPException(
+            status_code=422, detail="Expected a GeoJSON Feature or FeatureCollection."
+        )
     from .gis import validate
 
     validate(payload)
     try:
         result = screen_geojson_curves(payload)
-    except (KeyError, TypeError, ValueError, IndexError, AttributeError, OverflowError) as exc:
-        raise HTTPException(status_code=422, detail=f"Invalid GeoJSON geometry: {exc}") from exc
+    except (
+        KeyError,
+        TypeError,
+        ValueError,
+        IndexError,
+        AttributeError,
+        OverflowError,
+    ) as exc:
+        raise HTTPException(
+            status_code=422, detail=f"Invalid GeoJSON geometry: {exc}"
+        ) from exc
     # Only render geometry. Imported feature properties do not enter map popups.
     for feature in payload.get("features", [payload]):
         feature["properties"] = {}
     db.add(
         GeometryScreen(
-            source="OPEN_MAP_REFERENCE", run_id=db.info["run"], geojson=payload, result=result
+            source="OPEN_MAP_REFERENCE",
+            run_id=db.info["run"],
+            geojson=payload,
+            result=result,
         )
     )
     db.commit()
@@ -333,7 +400,7 @@ def export_csv(db: Session = Depends(get_db)):
             writer.writerow(
                 [
                     item.id,
-                    item.road,
+                    cell(item.road),
                     item.km_start,
                     item.km_end,
                     item.length_km,
@@ -341,7 +408,7 @@ def export_csv(db: Session = Depends(get_db)):
                     item.risk_level,
                     item.confidence,
                     item.source,
-                    item.geometry_status,
+                    cell(item.geometry_status),
                     item.run_id,
                 ]
             )
@@ -352,7 +419,9 @@ def export_csv(db: Session = Depends(get_db)):
     return StreamingResponse(
         rows(),
         media_type="text/csv",
-        headers={"Content-Disposition": "attachment; filename=civiq-guard-segments.csv"},
+        headers={
+            "Content-Disposition": "attachment; filename=civiq-guard-segments.csv"
+        },
     )
 
 
@@ -360,11 +429,15 @@ def export_csv(db: Session = Depends(get_db)):
 def report_summary(db: Session = Depends(get_db)):
     summary = overview(db)
     events_by_type = db.execute(
-        select(RoadEvent.event_type, func.count(RoadEvent.id)).group_by(RoadEvent.event_type)
+        select(RoadEvent.event_type, func.count(RoadEvent.id)).group_by(
+            RoadEvent.event_type
+        )
     ).all()
     return {
         "overview": summary,
-        "event_distribution": [{"event_type": name, "count": count} for name, count in events_by_type],
+        "event_distribution": [
+            {"event_type": name, "count": count} for name, count in events_by_type
+        ],
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "note": "This report reflects currently stored prototype data. Demo fixtures are not field observations.",
     }

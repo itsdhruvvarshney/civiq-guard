@@ -44,6 +44,8 @@ class User(Record, Base):
     __tablename__ = "users"
     name: Mapped[str] = mapped_column(unique=True)
     password_hash: Mapped[str]
+    role: Mapped[str] = mapped_column(default="Administrator")
+    display_name: Mapped[str | None]
 
 
 class SessionToken(Record, Base):
@@ -69,7 +71,8 @@ class ResearchReference(Record, Base):
 class Scoped:
     run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"), index=True)
     source: Mapped[str] = mapped_column(
-        Enum(*Source.__args__, create_constraint=True, validate_strings=True), default=SIM
+        Enum(*Source.__args__, create_constraint=True, validate_strings=True),
+        default=SIM,
     )
     recorded_at: Mapped[datetime] = mapped_column(default=utcnow)
     modified_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)

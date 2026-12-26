@@ -32,6 +32,36 @@ const fs = require('fs')
     })
     try {
       await page.goto(origin + '/')
+      if (process.env.CIVIQ_JURY_DEMO === '1') {
+        await page
+          .getByRole('button', { name: /jury|demo/i })
+          .first()
+          .click()
+        await page.locator('.stats').waitFor()
+        await page.goto(origin + '/#nodes')
+        const options = page.locator('select[aria-label="Select device"] option')
+        await page
+          .locator('select[aria-label="Select device"]')
+          .selectOption(await options.nth(1).getAttribute('value'))
+        await page.getByRole('button', { name: 'Start', exact: true }).click()
+        await page.waitForSelector('fieldset:not([disabled])')
+        await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
+        await page.getByRole('button', { name: 'Reconnect', exact: true }).click()
+        await page.getByRole('button', { name: 'Stop', exact: true }).click()
+        await page.waitForSelector('fieldset:not([disabled])')
+        await page.locator('button.source').click()
+        await page.fill('input[name=seed]', '280')
+        await page.getByRole('button', { name: /generate new scenario/i }).click()
+        await page.waitForFunction(() =>
+          document.querySelector('footer')?.textContent.includes('Seed 280'),
+        )
+        await page.reload()
+        await page.waitForFunction(() =>
+          document.querySelector('footer')?.textContent.includes('Seed 280'),
+        )
+        console.log('Jury access, simulator controls and scenario persistence verified')
+        return
+      }
       if (!(await page.locator('input[autocomplete=new-password]').count()))
         await page.locator('input[autocomplete=new-password]').waitFor()
       await page.locator('input[name=name]').waitFor()
@@ -54,7 +84,7 @@ const fs = require('fs')
       }
       await page.evaluate(() => (location.hash = 'overview'))
       await page.waitForTimeout(250)
-      if (routes.length !== 12) throw new Error('Navigation incomplete')
+      if (routes.length !== 13) throw new Error('Navigation incomplete')
       await page.locator('.pin').first().click()
       await page.locator('dialog button').first().click()
       await page.locator('button.source').click()
@@ -65,11 +95,11 @@ const fs = require('fs')
       await page.locator('.stats').waitFor()
       await page.goto(origin + '/#map')
       await page.locator('.map').first().waitFor()
-      await page.locator('input[type=file]').setInputFiles('data/geometry/corridor.geojson')
+      await page.locator('input[type=file]').last().setInputFiles('data/geometry/corridor.geojson')
       await page.locator('select[aria-label*="history"]').first().waitFor()
       await page.goto(origin + '/#analysis')
       await page.locator('input[type=file]').setInputFiles(process.env.TEST_CLIP)
-      await page.locator('form button').first().click()
+      await page.getByRole('button', { name: 'Upload', exact: true }).click()
       await page.locator('button', { hasText: 'OpenCV' }).click()
       await page.locator('.bar', { hasText: 'samples' }).first().waitFor()
       await page.goto(origin + '/#plans')
@@ -78,7 +108,7 @@ const fs = require('fs')
       await proposal.locator('button').click()
       await page.waitForFunction(() => document.querySelectorAll('form.plan').length === 6)
       const item = page.locator('form.plan').last()
-      await item.locator('input').first().fill('4')
+      await item.locator('input[name=quantity]').fill('4')
       await item.locator('button').click()
       await page.waitForFunction(() =>
         [...document.querySelectorAll('form.plan input[name=quantity]')].some(
@@ -86,21 +116,26 @@ const fs = require('fs')
         ),
       )
       await page.goto(origin + '/#sos')
-      await page.fill('textarea', 'Exercise test on a demo road')
-      await page.locator('form button').click()
+      await page.fill('textarea[name=details]', 'Exercise test on a demo road')
+      await page.getByRole('button', { name: 'Record local SOS' }).click()
       await page.waitForFunction(
         () => document.querySelectorAll('select[aria-label^=Review]').length === 3,
       )
-      await page.locator('select[aria-label^=Review]').first().selectOption({ index: 1 })
+      await page.locator('select[aria-label^=Review]').first().selectOption('VERIFIED')
       await page.waitForSelector('fieldset:not([disabled])')
       await page.goto(origin + '/#reports')
       const [download] = await Promise.all([
         page.waitForEvent('download'),
-        page.locator('a[download]').click(),
+        page.getByRole('link', { name: 'Download CSV', exact: true }).click(),
       ])
       await page.goto(origin + '/#reports')
-      const pdf = await page.pdf({ landscape: true, preferCSSPageSize: true })
-      console.log('PDF bytes', pdf.length)
+      const [pdf] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('link', { name: 'Download PDF', exact: true }).click(),
+      ])
+      const bytes = fs.readFileSync(await pdf.path())
+      if (!bytes.subarray(0, 8).equals(Buffer.from('%PDF-1.4'))) throw Error('Invalid PDF download')
+      console.log('PDF bytes', bytes.length)
       await page.goto(origin + '/#overview')
       const snapshot = await page.evaluate(async () => await (await fetch('/api/dashboard')).json())
       if (

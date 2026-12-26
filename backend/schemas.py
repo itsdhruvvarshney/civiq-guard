@@ -4,6 +4,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class InterventionUpdate(BaseModel):
+    assignee: str | None = Field(default=None, max_length=80)
+    completion_notes: str | None = Field(default=None, max_length=1200)
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
     status: str | None = None
     quantity: int | None = Field(default=None, ge=0, le=10000)
@@ -11,6 +13,10 @@ class InterventionUpdate(BaseModel):
 
 
 class SOSCreate(BaseModel):
+    exercise: bool = True
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    contact: str | None = Field(default=None, max_length=80)
     model_config = ConfigDict(str_strip_whitespace=True)
     segment_id: str | None = None
     severity: Literal["HIGH", "MEDIUM", "LOW"] = "HIGH"
@@ -19,7 +25,8 @@ class SOSCreate(BaseModel):
 
 
 class IncidentUpdate(BaseModel):
-    model_config=ConfigDict(extra="forbid")
+    resolution: str | None = Field(default=None, max_length=1200)
+    model_config = ConfigDict(extra="forbid")
     status: str
 
 

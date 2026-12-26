@@ -21,7 +21,9 @@ class Scenario(BaseModel):
 
 
 class Decision(BaseModel):
-    decision: Literal["CONFIRMED", "DISMISSED"]
+    decision: Literal["CONFIRMED", "DISMISSED", "FLAGGED", "ASSIGNED"]
+    notes: str | None = Field(default=None, max_length=1000)
+    assignee: str | None = Field(default=None, max_length=80)
 
 
 @router.post("/simulations")
@@ -53,7 +55,11 @@ def review(event_id: int, payload: Decision, db: Session = Depends(get_db)):
     row = db.get(RoadEvent, event_id)
     if not row:
         raise HTTPException(404, "Event not found.")
-    row.verified = payload.decision == "CONFIRMED"
+    if payload.decision != "ASSIGNED":
+        row.state = payload.decision.title()
+        row.verified = payload.decision == "CONFIRMED"
+    if payload.assignee is not None:
+        row.assignee = payload.assignee.strip() or None
     row.reviewer_id = db.info["user"]
     db.add(
         Review(
@@ -62,14 +68,37 @@ def review(event_id: int, payload: Decision, db: Session = Depends(get_db)):
             user_id=row.reviewer_id,
             event_id=row.id,
             decision=payload.decision,
+            notes=payload.notes,
         )
     )
+    if (
+        row.segment_id
+        and row.event_type in {"Possible conflict", "POTENTIAL CONFLICT CANDIDATE"}
+        and payload.decision != "ASSIGNED"
+    ):
+        from .assessments import recalculate
+
+        recalculate(db, db.get(Segment, row.segment_id))
     db.commit()
     return row
 
 
+ProposalCategory = Literal[
+    "Speed management",
+    "Road markings",
+    "Delineation and visibility",
+    "Lighting assessment",
+    "Vegetation and obstructions",
+    "Traffic calming feasibility",
+    "Curve warning and survey",
+    "Vulnerable road-user protection",
+]
+
+
 class Proposal(InterventionUpdate):
     segment_id: str
+    category: ProposalCategory = "Speed management"
+    reason: str | None = Field(default=None, min_length=5, max_length=500)
     quantity: int = Field(ge=1, le=10000, strict=True)
     unit_cost_inr: float = Field(ge=0, le=100000000, allow_inf_nan=False)
     status: Literal["PROPOSED"] = "PROPOSED"
@@ -80,14 +109,24 @@ def propose(payload: Proposal, db: Session = Depends(get_db)):
     segment = db.get(Segment, payload.segment_id)
     if not segment:
         raise HTTPException(404, "Segment not found.")
-    if db.scalar(select(Intervention.id).where(Intervention.segment_id == segment.id)):
-        raise HTTPException(409, "Edit the existing node proposal for this segment.")
+    if db.scalar(
+        select(Intervention.id).filter_by(
+            segment_id=segment.id, category=payload.category
+        )
+    ):
+        raise HTTPException(
+            409, "This segment already has a proposal in that category."
+        )
     plan = Intervention(
         run_id=db.info["run"],
-        title="Solar speed-feedback micro-node",
-        category="Speed management",
-        **payload.model_dump(),
-        basis=f"Operator proposal · priority {segment.risk_score} · field review required.",
+        source="SIMULATED_TELEMETRY"
+        if segment.source == "SIMULATED_TELEMETRY"
+        else "HUMAN_VERIFIED",
+        title="Solar speed-feedback micro-node"
+        if payload.category == "Speed management"
+        else payload.category,
+        **payload.model_dump(exclude={"reason"}),
+        basis=f"{(payload.reason or 'Operator proposal').strip()} · priority {segment.risk_score} · field review required.",
     )
     db.add(plan)
     db.flush()

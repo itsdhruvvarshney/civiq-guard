@@ -1,11 +1,42 @@
 import type { Snapshot, SegmentView } from './contracts'
 
+export interface TrackBox {
+  label: string
+  track: number | null
+  confidence: number
+  box: number[]
+}
+export interface Positioning {
+  latitude: number
+  longitude: number
+  accuracy_m: number | null
+  method: string
+}
+export interface GatewayValues {
+  radar_speed_kmh?: number
+  threshold_kmh?: number
+  battery_voltage_v?: number
+  battery_soc_pct?: number
+  solar_power_w?: number
+  load_power_w?: number
+  temperature_c?: number
+}
 export interface Distribution {
   n: number
   mean: number
   p85: number
   above: number
   bins: number[]
+}
+export interface CompletionComparison {
+  before: { n: number; mean: number | null; p85: number | null; above: number }
+  after: { n: number; mean: number | null; p85: number | null; above: number }
+  before_start: string
+  boundary: string
+  after_end: string
+  source: string
+  confidence: string
+  missing: string[]
 }
 export interface Health {
   serial_issue: string
@@ -28,9 +59,13 @@ export interface CurveScreen {
 export interface Session {
   name: string | null
   setup: boolean
+  role: string | null
+  display_name: string | null
+  demo: boolean
 }
 export interface Workspace {
   data: Snapshot
+  session: Session
   mutate: (path: string, body?: unknown, method?: string) => Promise<boolean>
 }
 export type Segment = SegmentView
@@ -47,7 +82,13 @@ export const date = (value: string) =>
 export const clock = (value: string) => value.slice(11, 16)
 export const shortID = (id: string) => id.slice(-7)
 export const levelColor = (level: string) =>
-  level === 'HIGH' ? '#cf5134' : level === 'MODERATE' ? '#e7a024' : '#148674'
+  level === 'CRITICAL'
+    ? '#a71e42'
+    : level === 'HIGH'
+      ? '#cf5134'
+      : level === 'MODERATE'
+        ? '#e7a024'
+        : '#148674'
 export function series(data: Snapshot) {
   const grouped = new Map<string, number[]>()
   const dates = new Map(data.telemetry.map((t) => [t.id, t.observed_at.slice(0, 10)]))

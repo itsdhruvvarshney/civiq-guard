@@ -44,3 +44,13 @@ The original launcher and API tests used a single unauthenticated dataset. Curre
 | Verify | Device + intervention → before and after record; local incidents and SOS → review entries |
 
 Operational data, operator-entered review records and reference material carry separate provenance. Every simulation entity is tagged at its record boundary. The operator's session, active run pointer and schema metadata are control-plane records.
+
+## Stage 2 additions
+
+The application still uses a single loopback FastAPI server, local files and SQLite. The additive migration upgrades the existing database in place without recreating tables. Private and jury workspaces use separate directories and cookies. The default browser entry is the persisted simulation for either workspace. Jury mode disables original evidence intake, reference segment registration, physical gateway ingestion and account administration.
+
+The upload workflow assigns a durable processing job, validates optional GPS, stores submitted media, then processes frames outside the request transaction. Evidence rows link an audit, a sampled instant and a segment when reported GPS accuracy and nearest-segment separation meet the matching thresholds. OpenCV produces photometric metrics with local tile contrast. Optional YOLOv8n/ByteTrack counts sampled detections, tracks ROI occupancy and flags candidate interactions. Pixelation affects derived images. Original clips remain access-controlled, with configured retention and a deletion action.
+
+Additional models include GPSPoint, FrameEvidence, AssessmentRevision and GatewayReading. Existing Intervention rows keep completion comparison snapshots, including evidence gaps for sites without an instrument. Selected reference segments accept live packets independently of simulated nodes. Live instruments run a single optional machine-level serial monitor with bounded reads and a live packet validation boundary. The database stores confirmed readings. Monitor connection state is process-local.
+
+Risk revisions store weights, component scores, available-weight coverage, a bounded confidence indicator and the latest evidence date. GPS, video and radar findings remain separate from the research benchmark. The application ships no online basemap, geocoder, telemetry endpoint, font provider or analytics integration. Reference links are optional user-initiated navigation.

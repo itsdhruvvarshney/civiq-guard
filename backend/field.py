@@ -11,6 +11,10 @@ class Vehicle(Scoped, Record, Base):
     __tablename__ = "vehicles"
     __table_args__ = (UniqueConstraint("run_id", "code"),)
     code: Mapped[str]
+    camera: Mapped[str | None]
+    status: Mapped[str] = mapped_column(default="Active")
+    corridor: Mapped[str] = mapped_column(default="Demonstration corridor")
+    last_sync: Mapped[datetime | None]
     kind: Mapped[str]
 
 
@@ -44,6 +48,7 @@ class EvidenceAsset(Scoped, Record, Base):
 class ProcessingJob(Scoped, Record, Base):
     __tablename__ = "jobs"
     audit_id: Mapped[int] = mapped_column(ForeignKey("audits.id"), index=True)
+    progress: Mapped[int] = mapped_column(default=0)
     engine: Mapped[str]
     status: Mapped[str]
     detail: Mapped[str] = mapped_column(default="")
@@ -66,6 +71,19 @@ class Device(Scoped, Record, Base):
     model: Mapped[str]
     threshold: Mapped[int]
     mode: Mapped[str]
+    name: Mapped[str | None]
+    firmware: Mapped[str | None]
+    connection: Mapped[str] = mapped_column(default="Simulator")
+    installation: Mapped[str] = mapped_column(default="Survey")
+    latitude: Mapped[float | None]
+    longitude: Mapped[float | None]
+    state: Mapped[str] = mapped_column(default="Stopped")
+    heartbeat: Mapped[datetime | None]
+    tick: Mapped[int] = mapped_column(default=0)
+    battery_wh: Mapped[float] = mapped_column(default=212)
+    battery_ah: Mapped[float] = mapped_column(default=17)
+    load_w: Mapped[float] = mapped_column(default=8)
+    panel_w: Mapped[float] = mapped_column(default=30)
 
 
 class DeviceTelemetry(Scoped, Record, Base):
@@ -92,7 +110,9 @@ class SpeedObservation(Scoped, Record, Base):
 
 class VerificationRecord(Scoped, Record, Base):
     __tablename__ = "verifications"
-    intervention_id: Mapped[int] = mapped_column(ForeignKey("interventions.id"), unique=True)
+    intervention_id: Mapped[int] = mapped_column(
+        ForeignKey("interventions.id"), unique=True
+    )
     device_id: Mapped[int] = mapped_column(ForeignKey("devices.id"))
     before: Mapped[dict] = mapped_column(JSON)
     after: Mapped[dict] = mapped_column(JSON)
@@ -104,6 +124,7 @@ class Review(Scoped, Record, Base):
     incident_id: Mapped[int | None] = mapped_column(ForeignKey("incidents.id"))
     event_id: Mapped[int | None] = mapped_column(ForeignKey("road_events.id"))
     intervention_id: Mapped[int | None] = mapped_column(ForeignKey("interventions.id"))
+    notes: Mapped[str | None]
     decision: Mapped[str]
 
 

@@ -18,9 +18,9 @@ The existing repository contained an unauthenticated FastAPI prototype, SQLAlche
 - [x] Cached publisher metadata, structured national statistics, limitations, decision notes, priority export and printable summary.
 - [x] Isolated API tests, frontend type-check and production build. Browser regression script blocks external origins, exercises the production loopback server and checks the persisted workspace after re-opening SQLite.
 
-## Stage 2 backlog
+## Original Stage 2 planning notes
 
-The following are the outstanding engineering and validation steps for the next prompt. The current demo can run without these integrations.
+The following items describe the original Stage 1 handoff. See the Stage 2 development and verification record below for current status.
 
 1. **Fleet collection.** Connect authorised outward cameras, real operator vehicle enrolment, timestamped GPS tracks, clock-drift estimation, accuracy and direction, pass boundaries, data gaps, buffered reconnection, assignment to segments, duplicate suppression and event-triggered extraction.
 2. **Clip intelligence.** Install offline tracking dependencies and approved weights on target hardware. Benchmark detection by class, illumination and camera; annotate an independent local dataset. Add privacy redaction, road masks, event timestamps, evidence crops, trajectory links, track fragmentation analysis and clip-specific review. Evaluate actual conflicts, animals, vulnerable users and glare. Separate tracker output from verified traffic conflicts.
@@ -52,3 +52,22 @@ $env:CHROME_BIN='C:/Program Files/Google/Chrome/Application/chrome.exe'
 ~~~
 
 The harness rejects requests leaving the test origin. It checks desktop at 1440 × 960 and narrow layout at 390 × 850. The OS network adapter was left enabled. A physical air-gap and a clean disconnected installer remain separate acceptance checks. A deprecation warning from Starlette TestClient concerns its HTTP client adapter. The application makes no test-client calls at runtime.
+
+## Stage 2 development and verification
+
+| Area | Implemented in the local workspace | Remaining validation or scope |
+| --- | --- | --- |
+| Accounts | Existing local login, logout and expiring sessions, four server-side roles, profiles, password changes, administrator account and role management, isolated jury access | Account recovery and deployment beyond loopback |
+| Command centre and map | Record-backed metrics, category, corridor, source and period filters, offline Leaflet linework, overlay counts, GPS tracks, segment evidence, global search and quick actions | Full-network datasets, field attribution and production pagination |
+| Fleet and clip intake | Vehicle registry, queued clips, timestamped CSV and GPX, bounded interpolation, segment association, job progress, evidence controls and restart recovery | Camera and GPS hardware, clock drift compensation, large workloads |
+| Three screening engines | Local OpenCV metrics, optional YOLOv8n and ByteTrack, conflict candidates and Menger curvature on GeoJSON | Execute YOLO against installed weights and approved clips, model and geometrics field validation, optional OSMnx acquisition |
+| Risk and review | Versioned risk revisions, configurable weights, source-specific input, confidence, coverage, freshness, missing evidence, event decision history | Calibration, sensitivity testing and larger samples for the empirical top-5% shortlist |
+| Devices and speed | Registry, gateway JSON, native ASCII decoder, optional serial monitor, raw diagnostics, speed distributions, thresholds, software warning state and power budget | Physical UART/RS485, board calibration, firmware deployment, real solar/BMS and sign-controller commissioning |
+| Simulator | Seeded run history, explicit replay, start/pause/stop, injected speeds, simulated disconnect and reconnect, radar and solar histories | New field measurement profiles and sensor calibration |
+| Deployment and impact | Eight proposal categories, assignments, cost, status, field notes, completion snapshots and custom pre/post windows | Separate formal work orders, before/after field evidence and matched-condition impact evaluation |
+| Alerts | Manual SOS, practice and private local reports, location, acknowledgement, resolution and event review | Emergency dispatch integration requires authorised commissioning |
+| Reporting and research | Six CSV/PDF families, verified publisher metrics and the radar protocol extract in local data | PDF uses standard Latin fonts. Offline installation from a dependency bundle remains untested |
+
+The browser runner blocks external browser requests and non-loopback Python connections. The production build bundles the frontend libraries and map linework. Package installation and optional weight provisioning are prior steps. See the API contracts for routes and hardware configuration.
+
+The Stage 2 verification covers private and jury browser modes, production TypeScript and Vite, API and engine tests, a real local OpenCV MP4 fixture, a software serial stream, both download formats and migration of an unmodified Stage 1 SQLite database in a temporary directory. The operating system remained online. The browser and Python harness rejected non-loopback requests. Detector weights and a physical board were unavailable.

@@ -5,6 +5,7 @@ from sqlalchemy import select
 
 from .engines import RISK_WEIGHTS
 from .entities import ResearchReference, SimulationRun, Source
+from .evidence import AssessmentRevision, FrameEvidence, GatewayReading, GPSPoint
 from .field import (
     DetectionEvent,
     Device,
@@ -24,6 +25,10 @@ from .field import (
 from .models import Audit, Incident, Intervention, RoadEvent, Segment
 
 COLLECTIONS = {
+    "assessment_history": AssessmentRevision,
+    "frames": FrameEvidence,
+    "gps_points": GPSPoint,
+    "gateway_readings": GatewayReading,
     "hardware": HardwareSample,
     "screens": GeometryScreen,
     "runs": SimulationRun,
@@ -51,15 +56,19 @@ COLLECTIONS = {
 def contract(model):
     fields = {}
     for column in model.__table__.columns:
-        if column.name == "stored_filename":
+        if column.name in {"stored_filename", "gps_file", "disk_name", "raw"}:
             continue
         kind = Source if column.name == "source" else column.type.python_type
+        if column.name == "tracks":
+            kind = list[dict]
         if column.name == "coordinates":
             kind = list[tuple[float, float]]
         if column.nullable:
             kind = kind | None
         fields[column.name] = (kind, ...)
-    return create_model(model.__name__ + "View", __config__=ConfigDict(from_attributes=True), **fields)
+    return create_model(
+        model.__name__ + "View", __config__=ConfigDict(from_attributes=True), **fields
+    )
 
 
 Snapshot = create_model(
@@ -76,6 +85,8 @@ def snapshot(db, health) -> Snapshot:
     for key, model in COLLECTIONS.items():
         order = Segment.risk_score.desc() if model is Segment else model.id.desc()
         statement = select(model).order_by(order)
+        if model in (FrameEvidence, GatewayReading, GPSPoint):
+            statement = statement.limit(500)
         if model is HardwareSample:
             statement = statement.limit(20)
         rows = db.scalars(statement)

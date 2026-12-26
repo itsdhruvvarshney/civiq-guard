@@ -2,6 +2,8 @@ import { useEffect, useState, useRef } from 'react'
 import {
   LayoutDashboard,
   Map,
+  Gauge,
+  Search,
   BusFront,
   ScanLine,
   ChartNoAxesColumn,
@@ -30,6 +32,13 @@ import type { Snapshot } from './contracts'
 import { Scenarios } from './Scenarios'
 import { Login } from './Login'
 import { Overview, Reports } from './Overview'
+import { Events, ComparePeriods } from './FieldWorkflow'
+import { Account } from './Account'
+import { Edge } from './Edge'
+import { Speed } from './Speed'
+import { ProductReports } from './ProductReports'
+import { FleetWorkflow, EvidenceArchive } from './FleetWorkflow'
+import { CommandMetrics } from './CommandMetrics'
 import { Geography } from './Geography'
 import { Risk, Analysis, Fleet } from './Evidence'
 import { Nodes, Plans, Verification } from './Deployment'
@@ -39,20 +48,21 @@ const navigation = [
   {
     group: 'Workspace',
     items: [
-      ['overview', 'Overview', LayoutDashboard, Overview],
-      ['map', 'Road network', Map, Geography],
-      ['fleet', 'Fleet audits', BusFront, Fleet],
+      ['overview', 'Command Centre', LayoutDashboard, Overview],
+      ['map', 'Road Intelligence Map', Map, Geography],
+      ['fleet', 'Fleet & Audits', BusFront, Fleet],
       ['analysis', 'AI analysis', ScanLine, Analysis],
-      ['risk', 'Risk priorities', ChartNoAxesColumn, Risk],
+      ['risk', 'Risk Prioritisation', ChartNoAxesColumn, Risk],
     ],
   },
   {
     group: 'Field operations',
     items: [
-      ['nodes', 'Roadside nodes', Radar, Nodes],
-      ['plans', 'Interventions', Construction, Plans],
+      ['speed', 'Speed Intelligence', Gauge, Speed],
+      ['nodes', 'Edge Devices', Radar, Nodes],
+      ['plans', 'Intervention Planner', Construction, Plans],
       ['impact', 'Impact verification', ChartSpline, Verification],
-      ['sos', 'SOS & review', Siren, Safety],
+      ['sos', 'SOS & Incident Centre', Siren, Safety],
     ],
   },
   {
@@ -65,7 +75,7 @@ const navigation = [
   },
 ] as const
 const pages = navigation.flatMap((group) => [...group.items])
-const current = () => pages.find(([key]) => key === location.hash.slice(1)) ?? pages[0]
+const current = () => pages.find(([key]) => key === location.hash.slice(1).split('?')[0]) ?? pages[0]
 
 export default function App() {
   const [session, setSession] = useState<Session>()
@@ -83,17 +93,19 @@ export default function App() {
   }, [])
   if (error) return <Failure message={error} retry={check} />
   if (!session) return <Loading />
-  if (!session.name) return <Login setup={session.setup} done={setSession} />
-  return <Shell name={session.name} leave={check} />
+  if (!session.name) return <Login setup={session.setup} demo={session.demo} done={setSession} />
+  return <Shell name={session.name} session={session} leave={check} />
 }
 
-function Shell({ name, leave }: { name: string; leave: () => void }) {
+function Shell({ name, session, leave }: { name: string; session: Session; leave: () => void }) {
   const [page, setPage] = useState(current)
   const [data, setData] = useState<Snapshot>()
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
   const [busy, setBusy] = useState(false)
   const [menu, setMenu] = useState(false)
+  const [search, setSearch] = useState<string | null>(null)
+  const [profile, setProfile] = useState(false)
   const [compact, setCompact] = useState(false)
   const [scenarios, setScenarios] = useState(false)
   const revision = useRef(0)
@@ -130,6 +142,16 @@ function Shell({ name, leave }: { name: string; leave: () => void }) {
     const timer = setTimeout(() => setToast(''), 3500)
     return () => clearTimeout(timer)
   }, [toast])
+  const shouldPoll =
+    data?.audits.some((a) => ['QUEUED', 'PROCESSING'].includes(a.status)) ||
+    data?.devices.some((d) => d.state === 'Running' || d.connection !== 'Simulator')
+  useEffect(() => {
+    if (!shouldPoll) return
+    const timer = setInterval(() => {
+      if (!document.hidden) void refresh()
+    }, 2000)
+    return () => clearInterval(timer)
+  }, [shouldPoll])
   async function mutate(path: string, body?: unknown, method = 'POST') {
     if (busy) return false
     setToast('')
@@ -158,7 +180,8 @@ function Shell({ name, leave }: { name: string; leave: () => void }) {
   const run = data.runs.find((r) => r.id === data.active)!
   const open = data.incidents.filter((i) => i.status === 'PENDING REVIEW').length
   const [key, label, , Page] = page
-  const workspace: Workspace = { data, mutate }
+  const workspace: Workspace = { data, mutate, session }
+
   return (
     <div className={'shell ' + (compact ? 'compact ' : '') + (menu ? 'menu' : '')}>
       {menu && (
@@ -190,7 +213,7 @@ function Shell({ name, leave }: { name: string; leave: () => void }) {
           <span className="avatar">{name.slice(0, 2).toUpperCase()}</span>
           <div>
             {name}
-            <span>Local operator</span>
+            <span>{session.role}</span>
           </div>
           <button
             onClick={() => mutate('/auth/session', undefined, 'DELETE')}
@@ -214,18 +237,17 @@ function Shell({ name, leave }: { name: string; leave: () => void }) {
             <b>{label}</b>
           </div>
           <div className="row right">
+            <button aria-label="Search workspace" onClick={() => setSearch('')}>
+              <Search />
+            </button>
             <button className="source" title={run.source} onClick={() => setScenarios(true)}>
-              <i /> Simulation · Run {run.id}
+              <i /> {session.demo ? 'DEMO' : 'Simulation'} · Run {run.id}
             </button>
             <a className="bell" href="#sos" aria-label={open + ' alerts awaiting review'}>
               <Bell />
               {open > 0 && <i />}
             </a>
-            <button
-              className="avatar"
-              title="Operator settings"
-              onClick={() => (location.hash = 'settings')}
-            >
+            <button className="avatar" title="Operator settings" onClick={() => setProfile(true)}>
               {name.slice(0, 2).toUpperCase()}
             </button>
           </div>
@@ -260,7 +282,16 @@ function Shell({ name, leave }: { name: string; leave: () => void }) {
             </div>
           </div>
           <fieldset disabled={busy} key={run.id + '-' + key}>
-            <Page {...workspace} />
+            <div className="stack">
+              {key === 'fleet' && <FleetWorkflow {...workspace} />}
+              {key === 'nodes' && <Edge {...workspace} />}
+              {key === 'analysis' && <EvidenceArchive {...workspace} />}
+              {key === 'sos' && <Events {...workspace} />}
+              {key === 'impact' && <ComparePeriods {...workspace} />}
+              {key === 'settings' && <Account session={session} refresh={leave} />}
+              {key === 'reports' ? <ProductReports {...workspace} /> : <Page {...workspace} />}
+              {key === 'overview' && <CommandMetrics {...workspace} />}
+            </div>
           </fieldset>
           <footer>
             Run {run.id} · Seed {run.seed} · {run.source} · Illustrative locations · Field survey
@@ -268,6 +299,51 @@ function Shell({ name, leave }: { name: string; leave: () => void }) {
           </footer>
         </main>
       </div>
+      {profile && (
+        <Dialog title="Current operator" onClose={() => setProfile(false)}>
+          <p>
+            {session.display_name || session.name} · {session.role}
+          </p>
+          <div className="row">
+            <a className="btn" href="#settings" onClick={() => setProfile(false)}>
+              Account settings
+            </a>
+            <Button onClick={() => mutate('/auth/session', undefined, 'DELETE')}>Sign out</Button>
+          </div>
+        </Dialog>
+      )}
+      {search !== null && (
+        <Dialog title="Search workspace" onClose={() => setSearch(null)}>
+          <input
+            autoFocus
+            aria-label="Find pages or roads"
+            placeholder="Search pages, roads, vehicles or devices"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {[
+            ...pages.map(([key, label]) => ({ key, label, href: '#' + key })),
+            ...data.segments.map((s) => ({
+              key: s.id,
+              label: s.road + ' · ' + s.id,
+              href: '#map?segment=' + s.id,
+            })),
+            ...data.vehicles.map((v) => ({
+              key: 'v' + v.id,
+              label: v.code + ' · ' + v.kind,
+              href: '#fleet',
+            })),
+            ...data.devices.map((d) => ({ key: 'd' + d.id, label: d.name || d.code, href: '#nodes' })),
+          ]
+            .filter((item) => item.label.toLowerCase().includes(search.toLowerCase()))
+            .slice(0, 15)
+            .map((item) => (
+              <a className="line flex" key={item.key} href={item.href} onClick={() => setSearch(null)}>
+                {item.label}
+              </a>
+            ))}
+        </Dialog>
+      )}
       {scenarios && (
         <Dialog title="Scenario library" onClose={() => setScenarios(false)} drawer>
           <fieldset disabled={busy}>

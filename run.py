@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Start the local FastAPI backend and Vite frontend after dependencies are installed."""
+
 from __future__ import annotations
+
 import argparse
+import os
 import shutil
 import signal
 import subprocess
@@ -15,8 +18,37 @@ FRONTEND = ROOT / "frontend"
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run CIVIQ GUARD locally")
-    parser.add_argument("--demo", action="store_true", help="Start the local workspace using persisted simulation runs")
+    parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Start the local workspace using persisted simulation runs",
+    )
+    parser.add_argument(
+        "--jury",
+        action="store_true",
+        help="Serve the built app with isolated one-click demo access",
+    )
     args = parser.parse_args()
+    if args.jury:
+        if not (FRONTEND / "dist/index.html").is_file():
+            parser.error(
+                "Build with npm run build --prefix frontend before starting jury mode."
+            )
+        env = dict(os.environ, CIVIQ_JURY_DEMO="1")
+        return subprocess.call(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "backend.main:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "8000",
+            ],
+            cwd=ROOT,
+            env=env,
+        )
     if not args.demo:
         parser.error("Use --demo to start the local workspace")
     npm = shutil.which("npm")
@@ -24,11 +56,23 @@ def main() -> int:
         print("npm was not found. Install Node.js 20+ first.", file=sys.stderr)
         return 1
     if not (FRONTEND / "node_modules").exists():
-        print("Frontend packages are missing. Run `cd frontend && npm install` once, then retry.", file=sys.stderr)
+        print(
+            "Frontend packages are missing. Run `cd frontend && npm install` once, then retry.",
+            file=sys.stderr,
+        )
         return 1
 
     commands = [
-        [sys.executable, "-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", "8000"],
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "backend.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "8000",
+        ],
         [npm, "run", "dev", "--", "--host", "127.0.0.1"],
     ]
     processes: list[subprocess.Popen] = []
@@ -41,8 +85,10 @@ def main() -> int:
         print("Local API schema: http://127.0.0.1:8000/openapi.json")
         print("Press Ctrl+C to stop both services.")
         while all(proc.poll() is None for proc in processes):
-            time.sleep(.5)
-        return next((proc.returncode or 0 for proc in processes if proc.poll() is not None), 0)
+            time.sleep(0.5)
+        return next(
+            (proc.returncode or 0 for proc in processes if proc.poll() is not None), 0
+        )
     except KeyboardInterrupt:
         return 0
     finally:

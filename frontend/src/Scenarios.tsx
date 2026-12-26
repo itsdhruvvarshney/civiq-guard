@@ -24,7 +24,7 @@ export function Scenarios({ data, mutate }: Workspace) {
           <input name="seed" type="number" min={0} max={2147483647} placeholder="Choose automatically" />
         </label>
         <Button className="primary">
-          <Shuffle /> Generate scenario
+          <Shuffle /> GENERATE NEW SCENARIO
         </Button>
       </form>
       <Button onClick={() => setConfirm(true)}>Reset demo</Button>

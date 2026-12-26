@@ -29,6 +29,7 @@ with tempfile.TemporaryDirectory() as tmp:
     sys.path.insert(0, str(Path.cwd()))
     env = dict(os.environ, TEST_PORT=str(port), CIVIQ_DATA_DIR=tmp, TEST_CLIP=clip)
     os.environ["CIVIQ_DATA_DIR"] = tmp
+    jury = os.environ.get("CIVIQ_JURY_DEMO") == "1"
 
     # Block outbound Python sockets for every demo route, including video analysis.
     def local_only(event, args):
@@ -41,7 +42,9 @@ with tempfile.TemporaryDirectory() as tmp:
     from backend.database import engine
     from backend.main import app
 
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    server = uvicorn.Server(
+        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
+    )
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     try:
@@ -58,7 +61,10 @@ with tempfile.TemporaryDirectory() as tmp:
         server.should_exit = True
         thread.join(10)
         engine.dispose()
-    if exit_code == 0:
+    if exit_code == 0 and jury:
+        assert Path(tmp, "jury", "guard_v1.db").is_file()
+        assert not Path(tmp, "guard_v1.db").exists()
+    if exit_code == 0 and not jury:
         # Re-open the file from a new interpreter with the existing session and selected seed.
         subprocess.run(
             [

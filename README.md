@@ -2,27 +2,28 @@
 
 **Scan Wide. Deploy Narrow.** Evidence-driven rural road risk discovery and targeted speed-safety intervention.
 
-This repository starts as a working local proof of concept based on the project specification and five supplied dashboard references. It is deliberately honest about what is and is not connected.
+CIVIQ GUARD runs on a local FastAPI and SQLite workspace with a bundled React and Leaflet interface. The preloaded scenario connects fleet audits, road evidence, risk priorities, roadside devices and impact comparisons.
 
-## What is implemented
+## Jury demonstration
 
-- **Road Intelligence:** segment shortlist, risk-band map schematic, stored risk records, segment details, risk-factor contributions and GeoJSON import for curve screening.
-- **Risk Analysis:** road-video upload, real OpenCV frame sampling, mean luminance, underexposed-pixel ratio, glare ratio, local contrast and blur indicator. Results are persisted with the audit.
-- **Risk scoring:** the configurable weighted formula from the project specification (`0.30H + 0.25V + 0.20G + 0.15E + 0.10L`) with evidence confidence stored/displayed separately.
-- **Interventions:** editable quantities and planning unit costs, computed totals, and a review / approval / deployment status workflow.
-- **Emergencies:** incident review queue and a local test SOS record. The test action does not call 112 or contact anyone.
-- **Reports:** segment CSV export and browser print / Save as PDF.
-- **Local refresh:** dashboard reads the API every 10 seconds and reflects updates written to SQLite.
+Install dependencies once from the repository root, then build and start the application.
 
-## Important truth-in-data rules
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+npm ci --prefix frontend
+npm run build --prefix frontend
+.\.venv\Scripts\python.exe run.py --jury
+```
 
-- First-run sample records are explicitly labelled **DEMO FIXTURE / ILLUSTRATIVE DEMO DATA**. They are not field observations, real NH-27 audit results, or real incident records.
-- The corridor map is a schematic until you import verified GeoJSON. It does not imply surveyed coordinates.
-- Curve screening from GeoJSON is a candidate finder only. It returns **FIELD SURVEY REQUIRED** and is not an engineering-grade radius or a safe-speed calculation.
-- OpenCV visibility values are photometric indicators from the uploaded clip. The current endpoint analyses the whole frame; it does not claim a measured visibility distance, stopping sight distance or certified safety grade.
-- YOLO / ByteTrack is **not enabled by default**. To activate it, install the optional `ultralytics` package and put an approved `yolov8n.pt` file in `models/`. The current video analysis endpoint does not silently substitute mock detections.
-- Radar, ESP32 hardware, fleet GPS, police camera, ambulance, hospital and emergency dispatch integrations are not connected. Test SOS events remain local records.
-- Intervention cost values are preliminary planning estimates, not vendor quotations or a procurement BOQ. Deployment and impact claims require site verification and measured before/after data.
+Open <http://127.0.0.1:8000> and select the jury demo on the sign-in page. The jury database is isolated under data/jury. The demo uses bundled geometry, simulated observations and local research records. After installation and build, normal demo operation works without internet access.
+
+For private access, start the built app with `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000`. The first private operator sets a password. Private access enables evidence uploads and optional hardware integration. Local YOLOv8n needs compatible ultralytics and lap packages and an approved models/yolov8n.pt file. OpenCV photometry remains available with the base requirements.
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Implementation and verification](docs/BUILD_PLAN.md)
+- [Source and evidence provenance](docs/DATA_PROVENANCE.md)
+- [API contracts and hardware configuration](docs/API_CONTRACTS.md)
 
 ## Stack
 
@@ -53,7 +54,7 @@ uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 
 API health: <http://127.0.0.1:8000/api/health>
 
-Interactive API docs: <http://127.0.0.1:8000/docs>
+API schema: <http://127.0.0.1:8000/openapi.json>
 
 ### 2. Frontend (a second terminal)
 

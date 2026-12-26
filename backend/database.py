@@ -5,7 +5,9 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker, with_loader_criteria
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA_DIR = Path(os.getenv("CIVIQ_DATA_DIR", ROOT / "data")).resolve()
+DEMO = os.getenv("CIVIQ_JURY_DEMO") == "1"
+BASE_DATA = Path(os.getenv("CIVIQ_DATA_DIR", ROOT / "data")).resolve()
+DATA_DIR = BASE_DATA / "jury" if DEMO else BASE_DATA
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 engine = create_engine(
     f"sqlite:///{DATA_DIR.as_posix()}/guard_v1.db",
@@ -34,7 +36,9 @@ def isolate_runs(state):
     run = state.session.info.get("run")
     if run and state.is_select:
         state.statement = state.statement.options(
-            with_loader_criteria(Scoped, lambda row: row.run_id == run, include_aliases=True)
+            with_loader_criteria(
+                Scoped, lambda row: row.run_id == run, include_aliases=True
+            )
         )
 
 
