@@ -20,11 +20,11 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 from pydantic import AwareDatetime, TypeAdapter, ValidationError
-from sqlalchemy import delete, select, text, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from .assessments import match, recalculate
-from .database import DEMO, ROOT, SessionLocal, get_db
+from .database import DEMO, ROOT, SessionLocal, get_db, guard_transaction
 from .diagnostics import health
 from .entities import SIM
 from .evidence import FrameEvidence, GPSPoint
@@ -38,6 +38,7 @@ from .ingestion import (
     require_original_access,
 )
 from .models import Audit, RoadEvent, Segment
+from .storage import evidence_storage
 from .video_pipeline import analyse
 
 router = APIRouter()
@@ -74,6 +75,7 @@ def submit(
     corridor: str = Form(),
     db: Session = Depends(get_db),
 ):
+    evidence_storage.require()
     if DEMO:
         raise HTTPException(403, "Use the private workspace for original footage.")
     if len(name.strip()) < 2:
@@ -170,6 +172,7 @@ def submit(
 
 @router.post("/audits/demo", status_code=202)
 def queue_demo(tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    evidence_storage.require()
     if not DEMO:
         raise HTTPException(404, "This exercise is available in the jury workspace.")
     historic = db.scalar(
@@ -440,6 +443,7 @@ def image(frame_id: int, db: Session = Depends(get_db)):
 
 @router.delete("/audits/{audit_id}/evidence")
 def erase(audit_id: int, db: Session = Depends(get_db)):
+    evidence_storage.require()
     audit = db.get(Audit, audit_id)
     if not audit or audit.source != SOURCE:
         raise HTTPException(404, "Upload unavailable.")
@@ -476,7 +480,7 @@ def remove_files(db, audit):
 def expire_evidence():
     today = datetime.now(UTC).replace(tzinfo=None)
     with SessionLocal.begin() as db:
-        db.execute(text("BEGIN IMMEDIATE"))
+        guard_transaction(db)
         rows = db.scalars(
             select(Audit).where(
                 Audit.source == SOURCE,
@@ -494,7 +498,7 @@ def expire_evidence():
 
 def recover_jobs():
     with SessionLocal.begin() as db:
-        db.execute(text("BEGIN IMMEDIATE"))
+        guard_transaction(db)
         failed = list(db.scalars(select(ProcessingJob).filter_by(status="PROCESSING")))
         for job in failed:
             job.status = "FAILED"

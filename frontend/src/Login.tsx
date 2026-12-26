@@ -25,10 +25,12 @@ const stages = [
 export function Login({
   setup,
   demo,
+  hosted,
   done,
 }: {
   setup: boolean
   demo: boolean
+  hosted: boolean
   done: (s: Session) => void
 }) {
   const [error, setError] = useState('')
@@ -78,7 +80,7 @@ export function Login({
           </div>
         </div>
         <span className="row">
-          <HardDrive size={16} /> Local workspace · Offline enabled
+          <HardDrive size={16} /> {hosted ? 'Hosted workspace' : 'Local workspace · Offline enabled'}
         </span>
       </section>
       <div className="entryAccess">
@@ -100,7 +102,7 @@ export function Login({
               ? 'Explore a connected road network, work with illustrative scenarios and review the evidence behind each intervention.'
               : setup
                 ? 'Create the first operator account for this local installation.'
-                : 'Use your local operator account to access roads, audits and evidence.'}
+                : 'Use your operator account to access roads, audits and evidence.'}
           </p>
           {demo ? (
             <Button

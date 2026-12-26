@@ -5,9 +5,9 @@ import math
 from datetime import datetime, timedelta
 from random import Random
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 
-from .database import ROOT, Base, SessionLocal, engine
+from .database import ROOT, Base, SessionLocal, engine, guard_transaction
 from .engines import RISK_WEIGHTS, calculate_risk_score, screen_geojson_curves
 from .entities import SIM, ResearchReference, SimulationRun, SystemSetting
 from .field import (
@@ -254,11 +254,15 @@ def initialise():
     from .migrations import upgrade
 
     with engine.begin() as connection:
-        connection.exec_driver_sql("BEGIN IMMEDIATE")
+        guard_transaction(connection)
         Base.metadata.create_all(connection)
-        upgrade(connection)
+        if connection.dialect.name == "sqlite":
+            upgrade(connection)
     with SessionLocal.begin() as db:
-        db.execute(text("BEGIN IMMEDIATE"))
+        guard_transaction(db)
+        from .auth import bootstrap
+
+        bootstrap(db)
         if not db.get(SystemSetting, 1):
             generate(db, DEFAULT_SEED)
         references = json.loads(

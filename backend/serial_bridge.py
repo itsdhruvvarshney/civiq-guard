@@ -9,10 +9,9 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from .database import DEMO, SessionLocal, get_db
+from .database import DEMO, SessionLocal, get_db, guard_transaction
 from .device_runtime import HiLinkASCII, Packet, event, persist_live
 from .entities import SystemSetting
 from .field import Device, HardwareSample
@@ -198,7 +197,7 @@ class SerialMonitor:
                         self.raw_hex = raw[:96].hex(" ")
                     with SessionLocal.begin() as db:
                         if raw:
-                            db.execute(text("BEGIN IMMEDIATE"))
+                            guard_transaction(db)
                         if db.get(SystemSetting, 1).active_run != run_id:
                             break
                         if not raw:

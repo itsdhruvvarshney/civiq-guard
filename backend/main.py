@@ -3,9 +3,11 @@ import json
 import logging
 import time
 from contextlib import asynccontextmanager
+from secrets import compare_digest
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -31,6 +33,13 @@ from . import (
 from .dashboard import Snapshot, snapshot
 from .database import ROOT, get_db
 from .diagnostics import health
+from .hosting import (
+    BACKEND_HOST,
+    EVIDENCE_UNAVAILABLE,
+    FRONTEND_ORIGIN,
+    HOSTED,
+    PROXY_TOKEN,
+)
 from .simulation import initialise
 
 log = logging.getLogger("uvicorn.error")
@@ -45,8 +54,10 @@ async def wait_for_shutdown(stopping, interval):
     return True
 
 
-async def simulator_loop(stopping):
+async def simulator_loop(stopping, state):
     while not await wait_for_shutdown(stopping, 5):
+        if HOSTED and time.monotonic() >= state.simulator_until:
+            continue
         try:
             await asyncio.to_thread(device_runtime.advance)
         except Exception:
@@ -70,34 +81,70 @@ async def maintain_evidence(stopping):
 @asynccontextmanager
 async def lifespan(app):
     stopping = asyncio.Event()
-    maintenance = asyncio.create_task(maintain_evidence(stopping))
-    worker = asyncio.create_task(simulator_loop(stopping))
+    app.state.simulator_until = 0
+    tasks = [asyncio.create_task(simulator_loop(stopping, app.state))]
+    if not HOSTED:
+        tasks.append(asyncio.create_task(maintain_evidence(stopping)))
     try:
         yield
     finally:
         stopping.set()
         serial_bridge.monitor.stop()
-        await asyncio.gather(
-            maintenance, worker, asyncio.to_thread(serial_bridge.monitor.join)
-        )
+        await asyncio.gather(*tasks, asyncio.to_thread(serial_bridge.monitor.join))
 
 
 app = FastAPI(
-    title="CIVIQ GUARD", version="2.0", lifespan=lifespan, docs_url=None, redoc_url=None
+    title="CIVIQ GUARD",
+    version="2.0",
+    lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None if HOSTED else "/openapi.json",
 )
 app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
+    TrustedHostMiddleware,
+    allowed_hosts=[BACKEND_HOST, "localhost", "127.0.0.1"]
+    if HOSTED
+    else ["localhost", "127.0.0.1", "testserver"],
 )
+if HOSTED:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[FRONTEND_ORIGIN],
+        allow_credentials=True,
+        allow_methods=["GET", "HEAD", "POST", "PATCH", "PUT", "DELETE"],
+        allow_headers=["Content-Type", "X-Run-Id"],
+    )
 
 
 @app.middleware("http")
 async def requests(request: Request, call_next):
     start = time.monotonic()
     origin = request.headers.get("origin")
+    path = request.url.path
+    if HOSTED and path != "/api/health":
+        preflight = request.method == "OPTIONS" and origin == FRONTEND_ORIGIN
+        token = request.headers.get("x-civiq-proxy-token", "").encode("utf8")
+        if not preflight and not compare_digest(token, PROXY_TOKEN.encode("ascii")):
+            return JSONResponse(
+                {"detail": "Use the CIVIQ GUARD frontend."}, status_code=403
+            )
+        if path.startswith("/api/gateway/"):
+            return JSONResponse(
+                {"detail": "Physical device connections require the local workspace."},
+                status_code=503,
+            )
+        if path in {"/api/audits/submit", "/api/audits/upload", "/api/audits/demo"}:
+            return JSONResponse({"detail": EVIDENCE_UNAVAILABLE}, status_code=503)
+    expected_origin = (
+        FRONTEND_ORIGIN
+        if HOSTED
+        else f"{request.url.scheme}://{request.headers.get('host')}"
+    )
     if (
-        request.method not in ("GET", "HEAD")
-        and origin
-        and origin != f"{request.url.scheme}://{request.headers.get('host')}"
+        request.method not in {"GET", "HEAD", "OPTIONS"}
+        and (origin or HOSTED)
+        and origin != expected_origin
     ):
         return JSONResponse(
             {"detail": "Use the local application origin."}, status_code=403
@@ -180,15 +227,22 @@ app.include_router(operations.router, prefix="/api", dependencies=secured)
 
 
 @app.get("/api/dashboard", dependencies=secured)
-def dashboard(db: Session = Depends(get_db)) -> Snapshot:
-    return snapshot(db, health())
+def dashboard(request: Request, db: Session = Depends(get_db)) -> Snapshot:
+    result = snapshot(db, health())
+    if HOSTED and any(device.state == "Running" for device in result.devices):
+        request.app.state.simulator_until = time.monotonic() + 10
+    return result
 
 
 dist = ROOT / "frontend/dist"
-if (dist / "index.html").is_file():
+if not HOSTED and (dist / "index.html").is_file():
     app.mount("/", StaticFiles(directory=dist, html=True))
 else:
 
     @app.get("/")
     def root():
-        return {"service": app.title, "schema": "/openapi.json", "api": "/api/health"}
+        return {
+            "service": app.title,
+            "schema": None if HOSTED else "/openapi.json",
+            "api": "/api/health",
+        }

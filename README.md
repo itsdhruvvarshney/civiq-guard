@@ -166,6 +166,8 @@ Use `--port 8010` if the default port is occupied. In either workspace, use **Sc
 
 Set the appropriate shell variables from the root environment example before starting the private workspace. `CIVIQ_DATA_DIR` controls the local database and evidence directory. `CIVIQ_SERIAL_PORT`, `CIVIQ_SERIAL_INTERFACE` and `CIVIQ_SERIAL_BAUD` select the transport. Confirm the instrument's ASCII format and km/h output before setting `CIVIQ_RADAR_UNITS=km/h`. Install compatible pyserial for physical serial access. Local inference uses compatible ultralytics and lap packages with approved weights at `models/yolov8n.pt`. [Environment example](.env.example) · [Hardware commissioning details](docs/HARDWARE_INTEGRATION.md)
 
+For cloud evaluation, follow the [free deployment guide](docs/FREE_DEPLOYMENT.md).
+
 ## Testing and operating limits
 
 The Prompt 3 release report records **34 passing backend tests**, ESLint, strict TypeScript, the production Vite build, Ruff and dependency checks. Both private and isolated scenario browser suites ran with outbound requests blocked. They exercised all 13 private routes and workflows including audit processing, assessment, intervention completion, telemetry and reports. Approved Windows test runs exited with code 0. [Release test report and reproduction instructions](docs/TEST_REPORT.md)

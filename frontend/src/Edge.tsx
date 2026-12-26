@@ -145,7 +145,7 @@ export function Edge({ data, mutate, session }: Workspace) {
             Connection
             <select name="connection" defaultValue={node?.connection}>
               <option>Simulator</option>
-              {!session.demo && (
+              {!session.demo && data.health.physical_devices && (
                 <>
                   <option>UART</option>
                   <option>RS485</option>

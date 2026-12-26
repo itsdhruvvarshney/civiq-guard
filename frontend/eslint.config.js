@@ -14,5 +14,5 @@ export default tseslint.config(
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
-  { files: ['*.js'], languageOptions: { globals: globals.node } },
+  { files: ['*.js', 'api/**/*.js'], languageOptions: { globals: globals.node } },
 )

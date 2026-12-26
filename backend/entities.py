@@ -71,7 +71,12 @@ class ResearchReference(Record, Base):
 class Scoped:
     run_id: Mapped[int] = mapped_column(ForeignKey("runs.id"), index=True)
     source: Mapped[str] = mapped_column(
-        Enum(*Source.__args__, create_constraint=True, validate_strings=True),
+        Enum(
+            *Source.__args__,
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        ),
         default=SIM,
     )
     recorded_at: Mapped[datetime] = mapped_column(default=utcnow)

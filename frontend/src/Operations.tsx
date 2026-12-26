@@ -312,7 +312,7 @@ export function Settings(workspace: Workspace) {
             <Badge tone="green">Connected</Badge>
           </div>
           <div className="flex line">
-            OpenCV<Badge>Local</Badge>
+            OpenCV<Badge>{d.health.evidence_uploads ? 'Local' : 'Local workspace only'}</Badge>
           </div>
           <div className="line">
             <strong>YOLOv8n / ByteTrack</strong>

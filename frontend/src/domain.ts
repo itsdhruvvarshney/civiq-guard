@@ -40,6 +40,9 @@ export interface CompletionComparison {
 }
 export interface Health {
   serial_issue: string
+  evidence_uploads: boolean
+  evidence_notice: string
+  physical_devices: boolean
   yolo_available: boolean
   yolo_note: string
   radar_connected: boolean
@@ -62,6 +65,7 @@ export interface Session {
   role: string | null
   display_name: string | null
   demo: boolean
+  hosted: boolean
 }
 export interface Workspace {
   data: Snapshot

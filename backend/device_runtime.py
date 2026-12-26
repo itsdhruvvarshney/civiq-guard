@@ -7,10 +7,10 @@ from typing import Literal, Protocol
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .database import DEMO, SessionLocal, get_db
+from .database import DEMO, SessionLocal, get_db, guard_transaction
 from .entities import SIM, SimulationRun, SystemSetting
 from .evidence import GatewayReading
 from .field import Device, DeviceTelemetry, SolarTelemetry, SpeedObservation
@@ -268,7 +268,7 @@ def control(device_id: int, payload: Action, db: Session = Depends(get_db)):
 
 def advance():
     with SessionLocal.begin() as db:
-        db.execute(text("BEGIN IMMEDIATE"))
+        guard_transaction(db)
         active = db.get(SystemSetting, 1).active_run
         devices = db.scalars(
             select(Device).filter_by(

@@ -110,7 +110,8 @@ export default function App() {
   }, [])
   if (error) return <Failure message={error} retry={check} />
   if (!session) return <Loading />
-  if (!session.name) return <Login setup={session.setup} demo={session.demo} done={setSession} />
+  if (!session.name)
+    return <Login setup={session.setup} demo={session.demo} hosted={session.hosted} done={setSession} />
   return <Shell name={session.name} session={session} leave={check} />
 }
 

@@ -125,6 +125,13 @@ function Video({ data: d, mutate }: Workspace) {
   const asset = d.assets.find((a) => a.audit_id === audit?.id)
   const latest = d.jobs.find((j) => j.audit_id === audit?.id)
   const detection = result.road_user_detection
+  if (!d.health.evidence_uploads) {
+    return (
+      <Card title="Video evidence">
+        <p className="note">{d.health.evidence_notice}</p>
+      </Card>
+    )
+  }
   return (
     <Card title="Local video screening" action={<Badge>VIDEO_INFERENCE</Badge>}>
       <div className="stack">

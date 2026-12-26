@@ -92,7 +92,9 @@ export function FleetWorkflow({ data, mutate, session }: Workspace) {
         title="Start an audit"
         action={<Badge>{session.demo ? 'SIMULATED_TELEMETRY' : 'VIDEO_INFERENCE'}</Badge>}
       >
-        {session.demo ? (
+        {!data.health.evidence_uploads ? (
+          <p className="note">{data.health.evidence_notice}</p>
+        ) : session.demo ? (
           <div className="stack">
             <p>
               Run local OpenCV on a generated optics clip with a simulated GPS trace. The exercise shows

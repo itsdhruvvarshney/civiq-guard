@@ -7,18 +7,19 @@ from fastapi.responses import FileResponse
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
-from .database import DATA_DIR, DEMO, get_db
+from .database import DEMO, get_db
 from .field import EvidenceAsset
 from .models import Audit
+from .storage import evidence_storage
 
 router = APIRouter()
-VIDEO_DIR = DATA_DIR / "videos"
-VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+VIDEO_DIR = evidence_storage.directory
 MAX_UPLOAD_BYTES = 250 * 1024 * 1024
 ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
 
 
 def evidence_path(name: str, folder: Path = VIDEO_DIR) -> Path:
+    evidence_storage.require()
     if not name or Path(name).name != name:
         raise HTTPException(404, "Evidence unavailable.")
     target = folder / name
@@ -61,6 +62,7 @@ def get_audits(db: Session = Depends(get_db)):
 async def upload_audit_video(
     file: UploadFile = File(...), db: Session = Depends(get_db)
 ):
+    evidence_storage.require()
     if DEMO:
         raise HTTPException(403, "Use the private workspace for original footage.")
     original_name = Path(file.filename or "road-video").name

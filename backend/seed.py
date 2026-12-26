@@ -2,9 +2,7 @@
 
 import argparse
 
-from sqlalchemy import text
-
-from .database import DATA_DIR, SessionLocal
+from .database import DATA_DIR, SessionLocal, guard_transaction
 from .simulation import generate, initialise
 
 
@@ -19,7 +17,7 @@ def main():
     initialise()
     if args.seed is not None:
         with SessionLocal.begin() as db:
-            db.execute(text("BEGIN IMMEDIATE"))
+            guard_transaction(db)
             run = generate(db, args.seed)
             print(f"Created run {run.id} for seed {run.seed}.")
     print(f"Initialised CIVIQ GUARD at {DATA_DIR}")

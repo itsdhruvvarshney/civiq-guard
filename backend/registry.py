@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .database import DEMO, get_db
 from .entities import SIM
 from .field import Device, Vehicle
+from .hosting import HOSTED
 from .models import Segment
 
 router = APIRouter()
@@ -73,6 +74,8 @@ def fleet(
 def device(
     payload: DeviceInput, row_id: int | None = None, db: Session = Depends(get_db)
 ):
+    if HOSTED and payload.connection != "Simulator":
+        raise HTTPException(503, "Physical instruments require the local workspace.")
     segment = db.get(Segment, payload.segment_id)
     if not segment:
         raise HTTPException(422, "Select a segment in this run.")

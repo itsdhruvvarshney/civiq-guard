@@ -20,7 +20,7 @@ export async function request<T>(
     throw new Error(
       Array.isArray(problem)
         ? problem.map((e) => e.msg).join(' · ')
-        : problem || 'Local API unavailable. Check the backend and retry.',
+        : problem || 'API unavailable. Check the connection and retry.',
     )
   }
   return result as T

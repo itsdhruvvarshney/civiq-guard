@@ -2,11 +2,11 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, SecretStr
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from .auth import COOKIE, Credentials, derive, digest, operator, password_hash, profile
-from .database import DEMO, get_db
+from .database import DEMO, get_db, guard_transaction
 from .entities import SessionToken, User
 
 Role = Literal["Administrator", "Road Safety Analyst", "Field Engineer", "Viewer"]
@@ -61,7 +61,7 @@ def change_password(
 ):
     import secrets
 
-    db.execute(text("BEGIN IMMEDIATE"))
+    guard_transaction(db)
     user = current(request, db)
     salt, saved = user.password_hash.split(":")
     if DEMO or not secrets.compare_digest(
@@ -87,7 +87,7 @@ def users(request: Request, db: Session = Depends(get_db)):
 
 @router.post("/users")
 def create(payload: NewOperator, request: Request, db: Session = Depends(get_db)):
-    db.execute(text("BEGIN IMMEDIATE"))
+    guard_transaction(db)
     admin(request, db)
     if db.scalar(select(User.id).filter_by(name=payload.name)):
         raise HTTPException(409, "Operator name already exists.")
@@ -105,7 +105,7 @@ def create(payload: NewOperator, request: Request, db: Session = Depends(get_db)
 def change_role(
     name: str, payload: RoleChange, request: Request, db: Session = Depends(get_db)
 ):
-    db.execute(text("BEGIN IMMEDIATE"))
+    guard_transaction(db)
     admin(request, db)
     user = db.scalar(select(User).filter_by(name=name))
     if not user:

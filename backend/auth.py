@@ -1,16 +1,18 @@
 """Single-operator authentication for the loopback workspace."""
 
 import hashlib
+import os
 import secrets
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, SecretStr
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from .database import DEMO, get_db
+from .database import DEMO, get_db, guard_transaction
 from .entities import SessionToken, SystemSetting, User
+from .hosting import HOSTED
 
 router = APIRouter(prefix="/api/auth")
 COOKIE = "guard_jury" if DEMO else "guard_session"
@@ -46,7 +48,7 @@ def operator(request: Request, db: Session):
 @router.get("/session")
 def session_info(request: Request, db: Session = Depends(get_db)):
     user = operator(request, db)
-    return profile(user, setup=db.scalar(select(User.id)) is None)
+    return profile(user, setup=not HOSTED and db.scalar(select(User.id)) is None)
 
 
 def profile(user, setup=False):
@@ -56,6 +58,7 @@ def profile(user, setup=False):
         "display_name": user.display_name if user else None,
         "setup": setup,
         "demo": DEMO,
+        "hosted": HOSTED,
     }
 
 
@@ -66,9 +69,9 @@ def password_hash(password):
 
 @router.post("/demo")
 def demo_entry(response: Response, db: Session = Depends(get_db)):
-    if not DEMO:
+    if HOSTED or not DEMO:
         raise HTTPException(404, "Jury access requires the separate demo workspace.")
-    db.execute(text("BEGIN IMMEDIATE"))
+    guard_transaction(db)
     user = db.scalar(select(User).where(User.name == "jury"))
     if not user:
         user = User(
@@ -86,7 +89,9 @@ def demo_entry(response: Response, db: Session = Depends(get_db)):
 def sign_in(
     action: str, response: Response, data: Credentials, db: Session = Depends(get_db)
 ):
-    db.execute(text("BEGIN IMMEDIATE"))
+    if HOSTED and action != "login":
+        raise HTTPException(404, "Public account setup is unavailable.")
+    guard_transaction(db)
     password = data.password.get_secret_value()
     user = db.scalar(select(User).where(User.name == data.name))
     if action == "setup" and db.scalar(select(User.id).limit(1)) is None and not DEMO:
@@ -117,7 +122,13 @@ def establish(db, response, user):
     )
     db.commit()
     response.set_cookie(
-        COOKIE, token, max_age=LIFETIME, httponly=True, samesite="strict", path="/api"
+        COOKIE,
+        token,
+        max_age=LIFETIME,
+        httponly=True,
+        samesite="strict",
+        secure=HOSTED,
+        path="/api",
     )
     return profile(user)
 
@@ -130,16 +141,18 @@ def sign_out(request: Request, response: Response, db: Session = Depends(get_db)
         )
     )
     db.commit()
-    response.delete_cookie(COOKIE, path="/api")
+    response.delete_cookie(
+        COOKIE, path="/api", secure=HOSTED, httponly=True, samesite="strict"
+    )
     return {"signed_out": True}
 
 
 def workspace(request: Request, db: Session = Depends(get_db)):
     # A read transaction pins the active run for the duration of the snapshot.
-    if request.method == "GET":
-        db.execute(text("BEGIN"))
+    if request.method in {"GET", "HEAD"}:
+        guard_transaction(db, write=False)
     else:
-        db.execute(text("BEGIN IMMEDIATE"))
+        guard_transaction(db)
     user = operator(request, db)
     if not user:
         raise HTTPException(401, "Sign in to your local workspace.")
@@ -172,3 +185,28 @@ def workspace(request: Request, db: Session = Depends(get_db)):
             raise HTTPException(403, "Your role does not allow this operation.")
     db.info.update(run=run, user=user.id, role=user.role)
     return user
+
+
+def bootstrap(db):
+    """Create the first hosted administrator from operator-supplied secrets."""
+    if not HOSTED or db.scalar(select(User.id).limit(1)) is not None:
+        return
+    try:
+        credentials = Credentials(
+            name=os.getenv("CIVIQ_BOOTSTRAP_USER", ""),
+            password=os.getenv("CIVIQ_BOOTSTRAP_PASSWORD", ""),
+        )
+        password = credentials.password.get_secret_value()
+        if len(password) < 20:
+            raise ValueError()
+    except ValueError:
+        raise RuntimeError(
+            "Configure a valid bootstrap username and a random password of at least 20 characters."
+        ) from None
+    db.add(
+        User(
+            name=credentials.name,
+            role="Administrator",
+            password_hash=password_hash(password),
+        )
+    )

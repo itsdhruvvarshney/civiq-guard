@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: civiq-guard-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-render.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port "$PORT" --workers 1
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: CIVIQ_HOSTED
+        value: "1"
+      - key: CIVIQ_DATABASE_URL
+        sync: false
+      - key: CIVIQ_FRONTEND_ORIGIN
+        sync: false
+      - key: CIVIQ_PROXY_TOKEN
+        sync: false
+      - key: CIVIQ_BOOTSTRAP_USER
+        sync: false
+      - key: CIVIQ_BOOTSTRAP_PASSWORD
+        sync: false
