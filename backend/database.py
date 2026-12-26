@@ -1,25 +1,46 @@
+import os
 from pathlib import Path
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, DeclarativeBase
+
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker, with_loader_criteria
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA_DIR = ROOT / "data"
+DATA_DIR = Path(os.getenv("CIVIQ_DATA_DIR", ROOT / "data")).resolve()
 DATA_DIR.mkdir(parents=True, exist_ok=True)
-DATABASE_URL = f"sqlite:///{(DATA_DIR / 'civiq_guard.db').as_posix()}"
-
 engine = create_engine(
-    DATABASE_URL,
-    connect_args={"check_same_thread": False},
-    future=True,
+    f"sqlite:///{DATA_DIR.as_posix()}/guard_v1.db",
+    connect_args={"check_same_thread": False, "timeout": 30},
 )
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
+
+
+@event.listens_for(engine, "connect")
+def configure(connection, _):
+    connection.execute("PRAGMA foreign_keys=ON")
+    connection.execute("PRAGMA journal_mode=WAL")
+
 
 class Base(DeclarativeBase):
     pass
 
+
+class LocalSession(Session):
+    """Bind each request to a single snapshot, including legacy list endpoints."""
+
+
+@event.listens_for(LocalSession, "do_orm_execute")
+def isolate_runs(state):
+    from .models import Scoped
+
+    run = state.session.info.get("run")
+    if run and state.is_select:
+        state.statement = state.statement.options(
+            with_loader_criteria(Scoped, lambda row: row.run_id == run, include_aliases=True)
+        )
+
+
+SessionLocal = sessionmaker(bind=engine, class_=LocalSession, expire_on_commit=False)
+
+
 def get_db():
-    db = SessionLocal()
-    try:
+    with SessionLocal() as db:
         yield db
-    finally:
-        db.close()

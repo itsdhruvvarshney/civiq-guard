@@ -15,10 +15,10 @@ FRONTEND = ROOT / "frontend"
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run CIVIQ GUARD locally")
-    parser.add_argument("--demo", action="store_true", help="Start the local prototype using clearly labelled demo fixtures")
+    parser.add_argument("--demo", action="store_true", help="Start the local workspace using persisted simulation runs")
     args = parser.parse_args()
     if not args.demo:
-        parser.error("Use --demo to start the local prototype")
+        parser.error("Use --demo to start the local workspace")
     npm = shutil.which("npm")
     if not npm:
         print("npm was not found. Install Node.js 20+ first.", file=sys.stderr)
@@ -36,9 +36,9 @@ def main() -> int:
         processes.append(subprocess.Popen(commands[0], cwd=ROOT))
         time.sleep(1.2)
         processes.append(subprocess.Popen(commands[1], cwd=FRONTEND))
-        print("CIVIQ GUARD local prototype started.")
-        print("Frontend: http://localhost:5173")
-        print("API docs: http://127.0.0.1:8000/docs")
+        print("CIVIQ GUARD local workspace started.")
+        print("Frontend: http://127.0.0.1:5173")
+        print("Local API schema: http://127.0.0.1:8000/openapi.json")
         print("Press Ctrl+C to stop both services.")
         while all(proc.poll() is None for proc in processes):
             time.sleep(.5)

@@ -1,0 +1,42 @@
+[
+  {
+    "title": "Road Accidents in India 2024",
+    "publisher": "Ministry of Road Transport and Highways, India",
+    "year": 2024,
+    "section": "Executive summary §§2–3 · Table 2.1 · reporting year 2024",
+    "url": "https://morth.gov.in/backend/documents/uploaded/Road%20Accidents%20in%20India%20-%202024.pdf#page=28",
+    "statistics": {"Reported accidents": "487707 crashes", "Fatalities": "177175 people", "Injuries": "471441 people", "NH accident share": "31.0%", "NH fatality share": "36.6%"},
+    "interpretation": "National highways including expressways account for a larger share of fatalities than accidents.",
+    "limitations": "National police reports. Shares use different denominators. No segment attribution."
+  },
+  {
+    "title": "Road traffic injuries",
+    "publisher": "World Health Organization",
+    "year": 2026,
+    "section": "Key facts · 20 July 2026 edition",
+    "url": "https://www.who.int/en/news-room/fact-sheets/detail/road-traffic-injuries",
+    "statistics": {"Global mortality": "≈1.16 million people per year"},
+    "interpretation": "Global context for prevention and speed management.",
+    "limitations": "Rounded worldwide estimate. Editions can change."
+  },
+  {
+    "title": "Speed management, second edition",
+    "publisher": "Global Road Safety Partnership / IFRC · hosted by WHO",
+    "year": 2023,
+    "section": "Module 3 · Setting speed limits based on the 85th percentile · PDF p. 42",
+    "url": "https://cdn.who.int/media/docs/default-source/documents/health-topics/road-traffic-injuries/3146-wbk-speed-mgmt-2nd-edition-131023-electronic.pdf",
+    "statistics": {"Speed distribution": "85th percentile · km/h"},
+    "interpretation": "Track the speed below or at which 85% of free-flowing vehicles travel.",
+    "limitations": "A distribution summary alone cannot establish an appropriate speed limit. Demo samples lack free-flow validation."
+  },
+  {
+    "title": "HLK-LD2415H vehicle speed radar",
+    "publisher": "Shenzhen Hi-Link Electronic Co., Ltd.",
+    "year": null,
+    "section": "Product heading and introduction · item 1219",
+    "url": "https://www.hlktech.net/index.php?cateid=768&id=1219",
+    "statistics": {"Nominal frequency": "24.125 GHz"},
+    "interpretation": "Manufacturer identifies a vehicle velocity module with serial communication.",
+    "limitations": "Supplied designation HLK-LD2415H. Confirm board revision, electrical interface and calibration before field use. Publication date unavailable."
+  }
+]

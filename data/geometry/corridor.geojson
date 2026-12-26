@@ -1,0 +1,229 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "SEG-018",
+        "road": "Orchard Road",
+        "source": "SIMULATED_TELEMETRY"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.05,
+            28.42
+          ],
+          [
+            77.056,
+            28.42263
+          ],
+          [
+            77.062,
+            28.425
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "SEG-021",
+        "road": "Canal Bend",
+        "source": "SIMULATED_TELEMETRY"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.062,
+            28.425
+          ],
+          [
+            77.06735,
+            28.42392
+          ],
+          [
+            77.068,
+            28.42426
+          ],
+          [
+            77.06812,
+            28.42485
+          ],
+          [
+            77.074,
+            28.423
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "SEG-015",
+        "road": "Market Approach",
+        "source": "SIMULATED_TELEMETRY"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.074,
+            28.423
+          ],
+          [
+            77.0785,
+            28.42763
+          ],
+          [
+            77.083,
+            28.432
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "SEG-024",
+        "road": "Quarry Bend",
+        "source": "SIMULATED_TELEMETRY"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.083,
+            28.432
+          ],
+          [
+            77.08885,
+            28.43342
+          ],
+          [
+            77.0895,
+            28.43376
+          ],
+          [
+            77.08962,
+            28.43435
+          ],
+          [
+            77.096,
+            28.435
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "SEG-032",
+        "road": "Lake Road",
+        "source": "SIMULATED_TELEMETRY"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.096,
+            28.435
+          ],
+          [
+            77.1005,
+            28.43913
+          ],
+          [
+            77.105,
+            28.443
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "SEG-029",
+        "road": "Mill Crossing",
+        "source": "SIMULATED_TELEMETRY"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.105,
+            28.443
+          ],
+          [
+            77.11085,
+            28.44342
+          ],
+          [
+            77.1115,
+            28.44376
+          ],
+          [
+            77.11162,
+            28.44435
+          ],
+          [
+            77.118,
+            28.444
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "SEG-036",
+        "road": "Depot Road",
+        "source": "SIMULATED_TELEMETRY"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.118,
+            28.444
+          ],
+          [
+            77.1235,
+            28.44763
+          ],
+          [
+            77.129,
+            28.451
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "SEG-040",
+        "road": "Eastern Link",
+        "source": "SIMULATED_TELEMETRY"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            77.129,
+            28.451
+          ],
+          [
+            77.136,
+            28.45013
+          ],
+          [
+            77.143,
+            28.449
+          ]
+        ]
+      }
+    }
+  ]
+}

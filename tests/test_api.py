@@ -1,7 +1,15 @@
+import pytest
 from fastapi.testclient import TestClient
+
 from backend.main import app
 
 client = TestClient(app)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def operator_session(credentials):
+    assert client.post("/api/auth/login", json=credentials).status_code == 200
+
 
 def test_health_is_explicit_about_demo_and_external_integrations():
     response = client.get('/api/health')

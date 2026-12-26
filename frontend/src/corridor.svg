@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000">
+ <defs>
+  <pattern id="grid" width="46" height="46" patternUnits="userSpaceOnUse">
+   <path d="M0 46V0H46" stroke="#c1e6d5" stroke-width=".6" opacity=".19" fill="none"/>
+   <circle cx="1" cy="1" r="1" fill="#98aa99" opacity=".42"/>
+  </pattern>
+  <path id="road" d="M-50 995C160 850 630 860 669 570S388 178 874 -40"/>
+  <g id="node" fill="#ffbf44">
+   <circle r="42" fill="none" stroke="#ffbf44" stroke-width="1.5" stroke-dasharray="4 3"/>
+   <circle r="23" opacity=".25"/><circle r="11" stroke="#fcf5db" stroke-width="3"/>
+  </g>
+ </defs>
+ <path fill="#1a2421" d="M0 0H800V1000H0Z"/>
+ <path fill="url(#grid)" d="M0 0H800V1000H0Z"/>
+ <g fill="none" stroke="#53635b" stroke-width="2">
+  <path d="M0 278L243 222 407 249 593 145 815 195M0 672L320 825 508 743 815 818M572 1010L523 705 731 608 830 422M64 0L149 162 277 300 187 646 0 786M344 0L290 142 456 360 798 472M358 1040L353 835 492 615 870 592"/>
+  <use href="#road" stroke-width="120" opacity=".18"/>
+  <use href="#road" stroke-width="76" stroke="#36423c"/>
+  <use href="#road" stroke-width="72" stroke="#141e1a"/>
+  <use href="#road" stroke-width="52" stroke="#59675f"/>
+  <use href="#road" stroke-width="49" stroke="#202d27"/>
+  <use href="#road" stroke-width="3" stroke="#eee9dc" stroke-dasharray="22 21"/>
+  <use href="#road" stroke-width="2" stroke="#fbb741" transform="translate(16 0)"/>
+ </g>
+ <use href="#node" x="669" y="570"/><use href="#node" x="564" y="224"/>
+</svg>

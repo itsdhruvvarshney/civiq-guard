@@ -1,18 +1,31 @@
 """Evidence-first road analysis engines used by the CIVIQ GUARD proof of concept."""
+
 from __future__ import annotations
+
 import math
 from pathlib import Path
 from typing import Any
+
 import cv2
 import numpy as np
 
-RISK_WEIGHTS = {"hazard": 0.30, "visibility": 0.25, "geometry": 0.20, "exposure": 0.15, "local_evidence": 0.10}
+RISK_WEIGHTS = {
+    "hazard": 0.30,
+    "visibility": 0.25,
+    "geometry": 0.20,
+    "exposure": 0.15,
+    "local_evidence": 0.10,
+}
+
 
 def calculate_risk_score(components: dict[str, float]) -> float:
     """Return the configurable 0-100 priority score from the project specification."""
     return round(sum(float(components[key]) * weight for key, weight in RISK_WEIGHTS.items()), 2)
 
-def menger_radius(p1: tuple[float, float], p2: tuple[float, float], p3: tuple[float, float]) -> float | None:
+
+def menger_radius(
+    p1: tuple[float, float], p2: tuple[float, float], p3: tuple[float, float]
+) -> float | None:
     """Calculate a local curve radius for three metric-coordinate points."""
     a = math.dist(p1, p2)
     b = math.dist(p2, p3)
@@ -23,11 +36,16 @@ def menger_radius(p1: tuple[float, float], p2: tuple[float, float], p3: tuple[fl
     area = twice_area / 2.0
     return (a * b * c) / (4.0 * area)
 
-def analyse_visibility_video(video_path: str | Path, sample_every_seconds: float = 1.0, max_samples: int = 120) -> dict[str, Any]:
+
+def analyse_visibility_video(
+    video_path: str | Path, sample_every_seconds: float = 1.0, max_samples: int = 120
+) -> dict[str, Any]:
     """Measure photometric indicators on sampled frames; this is not sight-distance certification."""
     capture = cv2.VideoCapture(str(video_path))
     if not capture.isOpened():
-        raise ValueError("The uploaded file could not be opened as a video. Check its codec and file integrity.")
+        raise ValueError(
+            "The uploaded file could not be opened as a video. Check its codec and file integrity."
+        )
     fps = float(capture.get(cv2.CAP_PROP_FPS) or 0)
     frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
     width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
@@ -37,43 +55,69 @@ def analyse_visibility_video(video_path: str | Path, sample_every_seconds: float
     measurements: list[dict[str, float]] = []
     frame_index = 0
     sampled = 0
-    while sampled < max_samples:
-        ok, frame = capture.read()
-        if not ok:
-            break
-        if frame_index % step == 0:
-            lab = cv2.cvtColor(frame, cv2.COLOR_BGR2LAB)
-            hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
-            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-            luminance = lab[:, :, 0].astype(np.float32)
-            brightness = hsv[:, :, 2]
-            saturation = hsv[:, :, 1]
-            blur_variance = float(cv2.Laplacian(gray, cv2.CV_64F).var())
-            measurements.append({
-                "mean_luminance": float(np.mean(luminance)),
-                "underexposure_ratio": float(np.mean(luminance < 45)),
-                "glare_ratio": float(np.mean((brightness > 245) & (saturation < 65))),
-                "local_contrast": float(np.std(luminance)),
-                "laplacian_variance": blur_variance,
-            })
-            sampled += 1
-        frame_index += 1
-    capture.release()
+    try:
+        while sampled < max_samples:
+            ok, frame = capture.read()
+            if not ok:
+                break
+            if frame_index % step == 0:
+                lab = cv2.cvtColor(frame, cv2.COLOR_BGR2LAB)
+                hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                luminance = lab[:, :, 0].astype(np.float32)
+                brightness = hsv[:, :, 2]
+                saturation = hsv[:, :, 1]
+                blur_variance = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+                measurements.append(
+                    {
+                        "mean_luminance": float(np.mean(luminance)),
+                        "underexposure_ratio": float(np.mean(luminance < 45)),
+                        "glare_ratio": float(np.mean((brightness > 245) & (saturation < 65))),
+                        "local_contrast": float(np.std(luminance)),
+                        "laplacian_variance": blur_variance,
+                    }
+                )
+                sampled += 1
+            frame_index += 1
+    finally:
+        capture.release()
     if not measurements:
         raise ValueError("No readable video frames were found.")
     keys = measurements[0].keys()
     averages = {key: round(float(np.mean([row[key] for row in measurements])), 4) for key in keys}
     # A transparent indicator for comparison within this clip; not a calibrated safety threshold.
-    visibility_indicator = round(100 * (1 - min(1, 0.55 * averages["underexposure_ratio"] + 0.25 * averages["glare_ratio"] + 0.20 * (1 - min(1, averages["local_contrast"] / 60)))), 1)
+    visibility_indicator = round(
+        100
+        * (
+            1
+            - min(
+                1,
+                0.55 * averages["underexposure_ratio"]
+                + 0.25 * averages["glare_ratio"]
+                + 0.20 * (1 - min(1, averages["local_contrast"] / 60)),
+            )
+        ),
+        1,
+    )
     return {
         "engine": "OpenCV photometric screening",
         "sampled_frames": sampled,
-        "video": {"width": width, "height": height, "fps": round(fps, 2), "duration_seconds": round(duration, 2) if duration is not None else None},
+        "video": {
+            "width": width,
+            "height": height,
+            "fps": round(fps, 2),
+            "duration_seconds": round(duration, 2) if duration is not None else None,
+        },
         "metrics": averages,
         "visibility_indicator_0_100": visibility_indicator,
         "interpretation": "Photometric screening indicator only. Not measured visibility distance, stopping sight distance, or a certified road-safety rating.",
-        "limitations": ["Whole-frame metrics are used until a road-region mask is supplied.", "Thresholds need camera-specific calibration and labelled test clips.", "Camera exposure, shadows, weather, and headlights can affect the measurements."],
+        "limitations": [
+            "Whole-frame metrics are used until a road-region mask is supplied.",
+            "Thresholds need camera-specific calibration and labelled test clips.",
+            "Camera exposure, shadows, weather, and headlights can affect the measurements.",
+        ],
     }
+
 
 def screen_geojson_curves(geojson: dict[str, Any]) -> dict[str, Any]:
     """Screen LineString / MultiLineString GeoJSON for candidate bends.
@@ -96,22 +140,31 @@ def screen_geojson_curves(geojson: dict[str, Any]) -> dict[str, Any]:
                 continue
             lat0 = math.radians(sum(float(c[1]) for c in coords) / len(coords))
             metric = [(float(c[0]) * 111320 * math.cos(lat0), float(c[1]) * 110540) for c in coords]
-            # Evaluate every third point to reduce sensitivity to dense adjacent vertices.
+            # Each interior vertex is the centre of one triplet.
             for i in range(0, len(metric) - 2):
                 radius = menger_radius(metric[i], metric[i + 1], metric[i + 2])
                 if radius is None or not math.isfinite(radius):
                     continue
                 processed += 1
                 if radius < 120:
-                    candidates.append({
-                        "feature_index": feature_index,
-                        "line_index": line_index,
-                        "point_index": i + 1,
-                        "estimated_radius_m": round(radius, 1),
-                        "classification": "POTENTIAL SHARP CURVE" if radius < 80 else "CURVE CANDIDATE",
-                        "status": "FIELD SURVEY REQUIRED",
-                    })
-    return {"processed_triplets": processed, "candidate_count": len(candidates), "candidates": candidates[:500], "notice": "OpenStreetMap/GeoJSON geometry is screening evidence only. Verify road geometry, superelevation, friction, sight distance, and applicable standards in the field."}
+                    candidates.append(
+                        {
+                            "feature_index": feature_index,
+                            "line_index": line_index,
+                            "point_index": i + 1,
+                            "estimated_radius_m": round(radius, 1),
+                            "classification": "POTENTIAL SHARP CURVE"
+                            if radius < 80
+                            else "CURVE CANDIDATE",
+                            "status": "FIELD SURVEY REQUIRED",
+                        }
+                    )
+    return {
+        "processed_triplets": processed,
+        "candidate_count": len(candidates),
+        "candidates": candidates[:500],
+        "notice": "OpenStreetMap/GeoJSON geometry is screening evidence only. Verify road geometry, superelevation, friction, sight distance, and applicable standards in the field.",
+    }
 
 
 def analyse_road_users_with_yolo(
@@ -128,7 +181,9 @@ def analyse_road_users_with_yolo(
     try:
         from ultralytics import YOLO
     except ImportError as exc:
-        raise RuntimeError("Optional dependency missing. Install it with: pip install ultralytics") from exc
+        raise RuntimeError(
+            "Optional dependency missing. Install it with: pip install ultralytics"
+        ) from exc
 
     model = YOLO(str(model_file))
     cap = cv2.VideoCapture(str(video_path))
@@ -164,7 +219,9 @@ def analyse_road_users_with_yolo(
                             label = str(model.names.get(class_id, class_id))
                             class_counts[label] = class_counts.get(label, 0) + 1
                         if boxes.id is not None:
-                            unique_track_ids.update(int(track_id) for track_id in boxes.id.cpu().numpy().tolist())
+                            unique_track_ids.update(
+                                int(track_id) for track_id in boxes.id.cpu().numpy().tolist()
+                            )
             frame_index += 1
     finally:
         cap.release()
