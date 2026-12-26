@@ -56,3 +56,9 @@ Set TEST_SCREENSHOTS to an existing output directory to capture command centre, 
 The seed-281 dashboard fixture returned about 378 KB for eight roads and 753 speed records. Five warm TestClient reads ran between 62 and 125 ms on the development machine. This was a local smoke measurement. Field-scale archive growth, concurrent workload and long-running device retention remain operational limits.
 
 Some sandboxed Windows test processes returned 0xC0000008 after reporting all assertions passed. A run outside the sandbox reached exit code 0. The shutdown regression independently verifies that the server waits for in-flight recovery. The Python test client emitted a Starlette HTTPX adapter deprecation warning. The npm advisory scan found zero known advisories in the installed frontend lock at the time of verification. Python package dependency consistency passed via pip check.
+
+## Product presentation regression
+
+The presentation refresh started from f137b22 with a clean worktree. The baseline and final backend runs each reported 34 passing assertions. The sandboxed baseline returned a nonzero exit after its summary, consistent with the Windows test issue documented above. The final backend run outside the sandbox returned exit code 0.
+
+The browser regression covers the entry and private sign-in, all 13 routes at desktop size, route overflow at 820 px and 390 px, the 12-step workflow guide including skip and reopen, rapid map zoom/reset and navigation, scenario hardware, intervention completion and CSV/PDF downloads. Both workspaces use local resources in the test, and outbound requests remain blocked. Six screenshots in the root README were captured from the running application.

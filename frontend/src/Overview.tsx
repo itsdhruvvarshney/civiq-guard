@@ -16,14 +16,14 @@ import { Evidence } from './Risk'
 
 export function Metrics({ data: d }: Pick<Workspace, 'data'>) {
   const deployed = d.devices.filter((n) => n.mode === 'Feedback')
-  const high = d.segments.filter((s) => s.risk_level === 'HIGH')
+  const high = d.segments.filter((s) => ['HIGH', 'CRITICAL'].includes(s.risk_level))
   const values = [
     [
       Route,
-      'Road coverage',
+      'Network coverage',
       total(d.segments.map((s) => s.length_km)).toFixed(1),
       'km',
-      d.segments.length + ' segments sampled',
+      d.segments.length + ' mapped segments',
       '#map',
     ],
     [
@@ -36,10 +36,10 @@ export function Metrics({ data: d }: Pick<Workspace, 'data'>) {
     ],
     [
       TriangleAlert,
-      'High priority',
+      'High or critical priority',
       high.length,
       '',
-      high.length ? 'Field review required' : 'No scores ≥ 70',
+      high.length ? 'Field review required' : 'No high-priority segments',
       '#risk',
     ],
     [
@@ -87,7 +87,7 @@ export function Overview({ data: d }: Workspace) {
       <Metrics data={d} />
       <div className="split">
         <Card
-          title="Corridor map"
+          title="Road network"
           action={
             <a href="#map">
               Explore map <ArrowUpRight />
@@ -144,46 +144,52 @@ export function Overview({ data: d }: Workspace) {
           }
         >
           <div className="mix">
-            <div
-              className="ring"
-              style={{
-                background:
-                  'conic-gradient(' +
-                  traffic
-                    .map(
-                      (_, i) =>
-                        'var(--c' +
-                        i +
-                        ') ' +
-                        (total(traffic.slice(0, i).map((row) => row.n)) / n) * 100 +
-                        '% ' +
-                        (total(traffic.slice(0, i + 1).map((row) => row.n)) / n) * 100 +
-                        '%',
-                    )
-                    .join(',') +
-                  ')',
-              }}
-            >
-              <div>
-                <strong>{count(n)}</strong>Observations
-              </div>
-            </div>
-            <div>
-              {traffic.map((c, i) => (
-                <div className="splitKey" key={c.name}>
-                  <i style={{ background: 'var(--c' + i + ')' }} />
-                  {c.name}
-                  <b>{Math.round((c.n / n) * 100)}%</b>
+            {!!n && (
+              <div
+                className="ring"
+                style={{
+                  background:
+                    'conic-gradient(' +
+                    traffic
+                      .map(
+                        (_, i) =>
+                          'var(--c' +
+                          i +
+                          ') ' +
+                          (total(traffic.slice(0, i).map((row) => row.n)) / n) * 100 +
+                          '% ' +
+                          (total(traffic.slice(0, i + 1).map((row) => row.n)) / n) * 100 +
+                          '%',
+                      )
+                      .join(',') +
+                    ')',
+                }}
+              >
+                <div>
+                  <strong>{count(n)}</strong>Observations
                 </div>
-              ))}
-            </div>
+              </div>
+            )}
+            {n > 0 ? (
+              <div>
+                {traffic.map((c, i) => (
+                  <div className="splitKey" key={c.name}>
+                    <i style={{ background: 'var(--c' + i + ')' }} />
+                    {c.name}
+                    <b>{Math.round((c.n / n) * 100)}%</b>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <Empty>No road users recorded for these light conditions.</Empty>
+            )}
           </div>
         </Card>
       </div>
       <Card
         title="Evidence review"
         action={
-          <a href="#analysis">
+          <a href="#sos">
             Review all <ChevronRight />
           </a>
         }

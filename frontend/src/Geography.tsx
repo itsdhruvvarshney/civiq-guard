@@ -25,10 +25,10 @@ function Controls({ bounds }: { bounds: ReturnType<typeof latLngBounds> }) {
   }, [map, bounds])
   return (
     <div className="controls">
-      <button aria-label="Zoom in" onClick={() => map.zoomIn()}>
+      <button aria-label="Zoom in" onClick={() => map.zoomIn(1, { animate: false })}>
         <Plus />
       </button>
-      <button aria-label="Zoom out" onClick={() => map.zoomOut()}>
+      <button aria-label="Zoom out" onClick={() => map.zoomOut(1, { animate: false })}>
         <Minus />
       </button>
       <button aria-label="Fit corridor" onClick={reset}>
@@ -167,14 +167,37 @@ export function RoadMap({
                 position={centre(s)}
                 eventHandlers={{ click: () => select(s) }}
                 icon={divIcon({
-                  className: 'pin',
-                  iconSize: [32, 32],
+                  className: 'pin' + (selected?.id === s.id ? ' pinSelected' : ''),
+                  iconSize: [34, 34],
                   html: '<span style="background:' + tone + '">' + label + '</span>',
                 })}
               />
             </Fragment>
           )
         })}
+        {layer === 'Interventions' &&
+          d.segments.map((road) => {
+            const plans = d.plans.filter((plan) => plan.segment_id === road.id)
+            if (!plans.length) return null
+            return (
+              <CircleMarker
+                key={road.id}
+                center={lines(road)[0]}
+                radius={7}
+                pathOptions={{ color: 'white', fillColor: '#62517d', fillOpacity: 1, weight: 2 }}
+              >
+                <Popup>
+                  <strong>{road.road}</strong>
+                  {plans.map((plan) => (
+                    <p key={plan.id}>
+                      {plan.title} · {plan.status}
+                    </p>
+                  ))}
+                  <a href="#plans">Open Intervention Planner</a>
+                </Popup>
+              </CircleMarker>
+            )
+          })}
         {layer === 'Nodes' &&
           d.devices
             .filter((n) => segmentIds.has(n.segment_id))
@@ -190,7 +213,11 @@ export function RoadMap({
                   pathOptions={{ color: '#fff', fillColor: '#175e88', fillOpacity: 1 }}
                 >
                   <Popup>
-                    {n.name || n.code} · {n.source}
+                    <strong>{n.name || n.code}</strong>
+                    <br />
+                    {n.mode} · {n.installation}
+                    <br />
+                    <Badge>{n.source}</Badge>
                   </Popup>
                 </CircleMarker>
               )
@@ -205,7 +232,7 @@ export function RoadMap({
                 <Polyline
                   key={id}
                   positions={track.map((p) => [p.latitude, p.longitude])}
-                  pathOptions={{ dashArray: '5 6', color: '#2f79af', weight: 3 }}
+                  pathOptions={{ dashArray: '6 5', color: '#255e89', weight: 4 }}
                 >
                   <Popup>
                     GPS trace · Audit {id} · {track[0].source}
@@ -232,14 +259,17 @@ export function RoadMap({
         <Controls bounds={bounds} />
       </MapContainer>
       <div className="mapNote">
-        <MapPin size={14} /> Local road network
+        <MapPin size={14} /> Offline road network
       </div>
       <div className="mapLegend">
         {layer === 'Priority' ? (
           <>
-            <span>High</span>
-            <span>Moderate</span>
-            <span>Low</span>
+            {['CRITICAL', 'HIGH', 'MODERATE', 'LOW', 'UNASSESSED'].map((level) => (
+              <span className="mapLegendItem" key={level}>
+                <i style={{ background: levelColor(level) }} />
+                {level[0] + level.slice(1).toLowerCase()}
+              </span>
+            ))}
           </>
         ) : layer === 'Coverage' ? (
           'Fleet passes'

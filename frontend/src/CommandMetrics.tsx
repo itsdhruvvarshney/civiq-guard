@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Workspace } from './domain'
-import { count, total } from './domain'
+import { auditTitle, count, total } from './domain'
 import { Badge, Bar, Card, Empty, Table } from './ui'
 import { speedRows } from './Speed'
 import { deviceStatus } from './Edge'
@@ -88,9 +88,9 @@ export function CommandMetrics({ data }: Workspace) {
           <label>
             Source
             <select value={source} onChange={(e) => setSource(e.target.value)}>
-              <option>SIMULATED_TELEMETRY</option>
-              <option>VIDEO_INFERENCE</option>
-              <option>LIVE_HARDWARE</option>
+              <option value="SIMULATED_TELEMETRY">Simulated telemetry</option>
+              <option value="VIDEO_INFERENCE">Video inference</option>
+              <option value="LIVE_HARDWARE">Live hardware</option>
             </select>
           </label>
           <label>
@@ -220,7 +220,7 @@ export function CommandMetrics({ data }: Workspace) {
               .slice(0, 5)
               .map((a) => (
                 <tr key={a.id}>
-                  <td>{a.name || a.original_filename}</td>
+                  <td>{auditTitle(a)}</td>
                   <td>{a.status}</td>
                   <td>{a.source}</td>
                 </tr>

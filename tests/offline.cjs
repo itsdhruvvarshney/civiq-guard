@@ -21,6 +21,7 @@ const fs = require('fs')
       if (process.env.TEST_SCREENSHOTS)
         await page.screenshot({
           path: require('path').join(process.env.TEST_SCREENSHOTS, name + '.png'),
+          fullPage: name === 'platform-entry',
         })
     }
     await ctx.route('**/*', (route) => {
@@ -40,20 +41,29 @@ const fs = require('fs')
     })
     try {
       await page.goto(origin + '/')
+      await page.getByRole('heading', { name: 'From observation to verification' }).waitFor()
+      if (process.env.CIVIQ_JURY_DEMO === '1') await screenshot('platform-entry')
+      for (const width of [390, 820]) {
+        await page.setViewportSize({ width, height: 850 })
+        if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2))
+          issues.push('landing overflow ' + width)
+      }
+      await page.setViewportSize({ width: 1440, height: 960 })
+      await page.getByRole('link', { name: 'Explore the Platform' }).click()
+      await page.getByRole('heading', { name: 'From observation to verification' }).waitFor()
       if (process.env.CIVIQ_JURY_DEMO === '1') {
-        await page
-          .getByRole('button', { name: /jury|demo/i })
-          .first()
-          .click()
+        await page.getByRole('button', { name: 'Enter Platform', exact: true }).first().click()
         await page.locator('.stats').waitFor()
         await screenshot('command-centre')
-        await page.getByRole('button', { name: 'Start jury walkthrough' }).click()
+        await page.getByRole('button', { name: 'Explore the Workflow' }).click()
         await page.getByRole('heading', { name: 'Start with the published benchmark' }).waitFor()
+        await page.getByRole('button', { name: 'Skip walkthrough' }).click()
+        await page.getByRole('button', { name: 'Explore the Workflow' }).click()
         for (let step = 1; step < 12; step++)
           await page.getByRole('button', { name: 'Next step' }).click()
-        await page.getByRole('button', { name: 'Finish tour' }).click()
+        await page.getByRole('button', { name: 'Finish overview' }).click()
         await page.goto(origin + '/#fleet')
-        await page.getByRole('button', { name: 'Process demo clip' }).click()
+        await page.getByRole('button', { name: 'Process Audit Footage' }).click()
         await page.getByRole('row', { name: /Synthetic clip.*COMPLETED/ }).waitFor({ timeout: 15000 })
         await page.getByRole('link', { name: 'Open AI evidence' }).click()
         await page.locator('.evidenceImage').first().waitFor()
@@ -67,12 +77,20 @@ const fs = require('fs')
         if (await page.getByRole('button', { name: 'Dismiss', exact: true }).count())
           await page.getByRole('button', { name: 'Dismiss', exact: true }).click()
         await screenshot('network-map')
+        await page.getByRole('button', { name: 'Zoom in', exact: true }).click()
+        await page.getByRole('button', { name: 'Fit corridor', exact: true }).click()
+        await page.goto(origin + '/#risk')
+        await page.getByRole('heading', { name: 'Risk Prioritisation', exact: true }).waitFor()
+        await screenshot('risk-assessment')
+        await page.goto(origin + '/#impact')
+        await page.getByRole('heading', { name: 'Impact Verification', exact: true }).waitFor()
+        await screenshot('impact-verification')
         await page.goto(origin + '/#nodes')
-        await page.fill('input[name=code]', 'JURY-QA-001')
-        await page.fill('input[name=name]', 'Jury test node')
+        await page.fill('input[name=code]', 'QA-NODE-001')
+        await page.fill('input[name=name]', 'Roadside feedback node')
         await page.getByRole('button', { name: 'Register device' }).click()
         const device = page.locator('select[aria-label="Select device"]')
-        await device.selectOption({ label: 'Jury test node' })
+        await device.selectOption({ label: 'Roadside feedback node' })
         await page.getByRole('button', { name: 'Start', exact: true }).click()
         await page.waitForSelector('fieldset:not([disabled])')
         await page.fill('input[name=speed]', '99')
@@ -81,7 +99,7 @@ const fs = require('fs')
           const data = await (await fetch('/api/dashboard')).json()
           return data.gateway_readings.some(
             (r) =>
-              r.readings.device_id === 'JURY-QA-001' &&
+              r.readings.device_id === 'QA-NODE-001' &&
               r.warning_state === 'Warning' &&
               r.readings.solar_power_w !== undefined,
           )
@@ -91,7 +109,7 @@ const fs = require('fs')
           await page.getByRole('button', { name: 'Dismiss', exact: true }).click()
         await page
           .locator('section.card')
-          .filter({ has: page.getByRole('heading', { name: 'Jury test node', exact: true }) })
+          .filter({ has: page.getByRole('heading', { name: 'Roadside feedback node', exact: true }) })
           .scrollIntoViewIfNeeded()
         await screenshot('edge-device')
         await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
@@ -123,10 +141,15 @@ const fs = require('fs')
         )
           throw Error('Run isolation failure')
         console.log(
-          'Jury tour, synthetic OpenCV, offline map, node registration, warning, power, reconnect and scenario history verified',
+          'Platform overview, synthetic OpenCV, offline map, node registration, warning, power, reconnect and scenario history verified',
         )
         return
       }
+      await page.getByRole('button', { name: 'Enter Platform', exact: true }).click()
+      if (
+        !(await page.locator('input[name=name]').evaluate((input) => input === document.activeElement))
+      )
+        throw Error('Private workspace CTA did not focus the operator field')
       if (!(await page.locator('input[autocomplete=new-password]').count()))
         await page.locator('input[autocomplete=new-password]').waitFor()
       await page.locator('input[name=name]').waitFor()
@@ -251,11 +274,14 @@ const fs = require('fs')
       await page.getByRole('button', { name: 'Open navigation' }).click()
       await page.locator('nav').getByRole('link', { name: 'Road Intelligence Map' }).click()
       await page.getByRole('heading', { name: 'Road Intelligence Map' }).first().waitFor()
-      for (const url of routes) {
-        await page.evaluate((hash) => (location.hash = hash), url)
-        await page.waitForTimeout(150)
-        if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2))
-          issues.push('overflow ' + url)
+      for (const width of [390, 820]) {
+        await page.setViewportSize({ width, height: 850 })
+        for (const url of routes) {
+          await page.evaluate((hash) => (location.hash = hash), url)
+          await page.waitForTimeout(150)
+          if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2))
+            issues.push('overflow ' + width + ' ' + url)
+        }
       }
       await page.setViewportSize({ width: 1440, height: 960 })
       await page.goto(origin + '/#overview')

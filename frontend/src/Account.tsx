@@ -8,6 +8,10 @@ export function Account({ session, refresh }: { session: Session; refresh: () =>
   const [users, setUsers] = useState<Session[]>([])
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const operatorLabel =
+    session.demo && session.display_name === 'Jury operator'
+      ? 'Workspace operator'
+      : session.display_name || session.name
   const administrator = session.role === 'Administrator' && !session.demo
   async function load() {
     try {
@@ -38,22 +42,17 @@ export function Account({ session, refresh }: { session: Session; refresh: () =>
   }
   return (
     <div className="stack">
-      <Card title={session.display_name || session.name} action={<Badge>{session.role}</Badge>}>
+      <Card title={operatorLabel} action={<Badge>{session.role}</Badge>}>
         <p>
           {session.demo
-            ? 'Jury workspace · isolated demonstration account'
+            ? 'Scenario workspace · isolated local access'
             : 'Private operator workspace · eight-hour session'}
         </p>
         {message && <p role="status">{message}</p>}
         <form className="row" onSubmit={(e) => submit(e, '/account/profile', 'PATCH')}>
           <label>
             Display name
-            <input
-              name="display_name"
-              defaultValue={session.display_name || session.name || ''}
-              required
-              maxLength={80}
-            />
+            <input name="display_name" defaultValue={operatorLabel || ''} required maxLength={80} />
           </label>
           <Button disabled={busy}>Save profile</Button>
         </form>

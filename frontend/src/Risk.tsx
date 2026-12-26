@@ -210,6 +210,7 @@ export function Risk({ data: d, mutate }: Workspace) {
         </Card>
         {selected && (
           <Card title={selected.road}>
+            <h3>Reassessment weights</h3>
             <form
               className="auditGrid"
               key={selected.id}
@@ -231,7 +232,7 @@ export function Risk({ data: d, mutate }: Workspace) {
                 },
               ).map(([key, value]) => (
                 <label key={key}>
-                  {key}
+                  {key[0].toUpperCase() + key.slice(1)}
                   <input
                     name={key}
                     type="number"

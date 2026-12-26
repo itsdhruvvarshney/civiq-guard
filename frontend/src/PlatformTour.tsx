@@ -35,7 +35,7 @@ export const tourSteps = [
   [
     'speed',
     'Review radar speed readings',
-    'Select SIMULATED_TELEMETRY. Compare the speed distribution with the operational threshold.',
+    'Select Simulated telemetry. Compare the speed distribution with the operational threshold.',
   ],
   [
     'nodes',
@@ -54,7 +54,7 @@ export const tourSteps = [
   ],
   [
     'plans',
-    'Complete the exercise intervention',
+    'Record intervention completion',
     'Assign a field engineer, save an approved status, then complete with a short field note.',
   ],
   [
@@ -64,24 +64,44 @@ export const tourSteps = [
   ],
 ] as const
 
-export function JuryTour({
+export function PlatformTour({
   step,
   move,
   close,
+  illustrative,
 }: {
   step: number
   move: (index: number) => void
   close: () => void
+  illustrative: boolean
 }) {
   const [, title, explanation] = tourSteps[step]
+  const phase = [
+    'Context',
+    'Scan wide',
+    'Scan wide',
+    'Scan wide',
+    'Analyse',
+    'Prioritise',
+    'Deploy narrow',
+    'Deploy narrow',
+    'Deploy narrow',
+    'Deploy narrow',
+    'Deploy narrow',
+    'Verify',
+  ][step]
+  const description =
+    step === 4 && !illustrative
+      ? 'Inspect your processed road footage or use Fleet & Audits to submit an authorised clip. The map Curves layer shows geometry screening.'
+      : explanation
   return (
-    <section className="juryTour" aria-label="Jury walkthrough">
+    <section className="platformTour" aria-label="Platform overview">
       <div>
         <small>
-          JURY WALKTHROUGH · {step + 1} OF {tourSteps.length}
+          Platform overview · {phase} · {step + 1} of {tourSteps.length}
         </small>
         <h2>{title}</h2>
-        <p>{explanation}</p>
+        <p>{description}</p>
       </div>
       <div className="row">
         <Button
@@ -98,10 +118,10 @@ export function JuryTour({
           </Button>
         ) : (
           <Button type="button" onClick={close}>
-            Finish tour
+            Finish overview
           </Button>
         )}
-        <Button type="button" aria-label="Close walkthrough" onClick={close}>
+        <Button type="button" aria-label="Skip walkthrough" onClick={close}>
           <X />
         </Button>
       </div>

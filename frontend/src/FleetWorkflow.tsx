@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, Badge, Card, Empty, Table } from './ui'
-import type { Workspace } from './domain'
+import { auditTitle, type Workspace } from './domain'
 
 export function FleetWorkflow({ data, mutate, session }: Workspace) {
   const [vehicleId, setVehicle] = useState(0)
@@ -101,7 +101,7 @@ export function FleetWorkflow({ data, mutate, session }: Workspace) {
             </p>
             <div className="row">
               <Button className="primary" onClick={() => mutate('/audits/demo')}>
-                Process demo clip
+                Process Audit Footage
               </Button>
               <a href="#analysis">Open AI evidence</a>
               <a href="#map?gps=1">View GPS traces</a>
@@ -190,7 +190,7 @@ export function FleetWorkflow({ data, mutate, session }: Workspace) {
                 const result = JSON.parse(a.result_json || '{}')
                 return (
                   <tr key={a.id}>
-                    <td>{a.name || a.original_filename}</td>
+                    <td>{auditTitle(a)}</td>
                     <td>{a.source}</td>
                     <td>{a.status}</td>
                     <td>{job?.progress ?? 0}%</td>
@@ -241,7 +241,7 @@ export function EvidenceArchive({ data, mutate, session }: Workspace) {
         >
           {uploads.map((a) => (
             <option key={a.id} value={a.id}>
-              {a.name || a.original_filename}
+              {auditTitle(a)}
             </option>
           ))}
         </select>

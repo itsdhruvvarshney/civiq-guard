@@ -36,17 +36,43 @@ export function Card({
     </section>
   )
 }
+const sourceLabels: Record<string, string> = {
+  RESEARCH_REFERENCE: 'Research reference',
+  SIMULATED_TELEMETRY: 'Simulated telemetry',
+  LIVE_HARDWARE: 'Live hardware',
+  VIDEO_INFERENCE: 'Video inference',
+  HUMAN_VERIFIED: 'Human verified',
+  OPEN_MAP_REFERENCE: 'Open map reference',
+}
+
 export function Badge({ children, tone = '' }: { children: ReactNode; tone?: string }) {
-  return <span className={'badge ' + tone}>{children}</span>
+  const source =
+    typeof children === 'string' && Object.hasOwn(sourceLabels, children) ? children : undefined
+  return (
+    <span
+      className={'badge ' + (source ? 'sourceBadge ' : '') + tone}
+      title={source}
+      data-source={source}
+    >
+      {source ? sourceLabels[source] : children}
+    </span>
+  )
 }
 export function Table({ headers, children }: { headers: string[]; children: ReactNode }) {
   return (
-    <div className="scroll">
+    <div
+      className="scroll"
+      tabIndex={0}
+      role="region"
+      aria-label={headers.slice(0, 2).join(' and ') + ' table'}
+    >
       <table>
         <thead>
           <tr>
             {headers.map((h) => (
-              <th key={h}>{h}</th>
+              <th scope="col" key={h}>
+                {h}
+              </th>
             ))}
           </tr>
         </thead>
@@ -112,7 +138,7 @@ export function Toast({
   close: () => void
 }) {
   return (
-    <div className={'toast ' + (error ? 'error' : '')} role="status">
+    <div className={'toast ' + (error ? 'error' : '')} role={error ? 'alert' : 'status'}>
       {error ? <AlertCircle /> : <CheckCircle2 />}
       {message}
       <button onClick={close} aria-label="Dismiss">

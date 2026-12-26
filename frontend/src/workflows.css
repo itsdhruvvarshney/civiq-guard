@@ -60,7 +60,7 @@
   }
 }
 
-.juryTour {
+.platformTour {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -69,21 +69,21 @@
   padding: 16px 20px;
   margin-bottom: 16px;
   border-radius: 12px;
-  border: 1px solid #e0cfab;
-  border-inline-start: 4px solid #b77b27;
-  background: #fff7e8;
+  border: 1px solid #d7e4dc;
+  border-inline-start: 4px solid #357463;
+  background: #eff5f1;
   color: #242728;
 }
-.juryTour h2 {
+.platformTour h2 {
   margin: 5px 0 3px;
   font-size: 1.15rem;
 }
-.juryTour p {
+.platformTour p {
   margin: 0;
   max-width: 72ch;
 }
-.juryTour small {
-  color: #78501c;
+.platformTour small {
+  color: #31584d;
   font-weight: 700;
   letter-spacing: 0.06em;
 }

@@ -1,7 +1,9 @@
+import { useId } from 'react'
 import { series, date, type Workspace } from './domain'
 import { Card, Empty } from './ui'
 
 export function Trend({ data }: Pick<Workspace, 'data'>) {
+  const fillId = useId()
   const points = series(data)
   const upper = Math.ceil(Math.max(...points.map((p) => p.p85), 60) / 20) * 20
   const x = (i: number) => 38 + (i * 532) / Math.max(points.length - 1, 1)
@@ -26,7 +28,7 @@ export function Trend({ data }: Pick<Workspace, 'data'>) {
             aria-label="Daily speed by simulated radar window in kilometres per hour"
           >
             <defs>
-              <linearGradient id="area" x1="0" x2="0" y1="0" y2="1">
+              <linearGradient id={fillId} x1="0" x2="0" y1="0" y2="1">
                 <stop stopColor="#17877b" stopOpacity=".16" />
                 <stop offset="100%" stopColor="#17877b" stopOpacity="0" />
               </linearGradient>
@@ -39,7 +41,7 @@ export function Trend({ data }: Pick<Workspace, 'data'>) {
                 </text>
               </g>
             ))}
-            <path fill="url(#area)" d={line('avg') + 'L570 172H38Z'} />
+            <path fill={`url(#${fillId})`} d={line('avg') + 'L570 172H38Z'} />
             {(['avg', 'p85'] as const).map((key, j) => (
               <g key={key} stroke={j ? '#dd921e' : '#128377'}>
                 <path fill="none" strokeWidth="3" d={line(key)} />
@@ -58,7 +60,7 @@ export function Trend({ data }: Pick<Workspace, 'data'>) {
               </text>
             ))}
           </svg>
-          <p>km/h · All survey and feedback nodes · P85 is the 85th percentile</p>
+          <p>km/h · Simulated telemetry from survey and feedback nodes · P85 is the 85th percentile</p>
         </div>
       ) : (
         <Empty>No speed windows in this run.</Empty>

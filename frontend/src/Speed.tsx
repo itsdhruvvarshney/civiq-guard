@@ -76,8 +76,8 @@ export function Speed({ data, mutate }: Workspace) {
           <label>
             Source
             <select value={source} onChange={(e) => filter(e.target.value)}>
-              <option>SIMULATED_TELEMETRY</option>
-              <option>LIVE_HARDWARE</option>
+              <option value="SIMULATED_TELEMETRY">Simulated telemetry</option>
+              <option value="LIVE_HARDWARE">Live hardware</option>
             </select>
           </label>
           <label>

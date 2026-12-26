@@ -5,13 +5,13 @@
 :root {
   font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   color: #202723;
-  background: #f6f6f2;
+  background: #f4f4ef;
   font-size: 14px;
   font-synthesis: none;
-  --amber: #ffbc41;
+  --amber: #efb85d;
   --ink: #1a211f;
   --teal: #147a6b;
-  --muted: #68716e;
+  --muted: #56645f;
   --rule: #e1e3dc;
   --gap: clamp(14px, 1.5vw, 24px);
   --c0: #147c70;
@@ -195,7 +195,7 @@ code {
   color: #262317;
 }
 .btn.primary:hover {
-  background: #ffcb6d;
+  background: #f6c77e;
 }
 .btn.danger {
   background: #a63827;
@@ -376,7 +376,7 @@ table {
 }
 th,
 td {
-  padding: 14px 18px;
+  padding: 11px 16px;
   border-bottom: 1px solid #eceee8;
   font-size: 13px;
   white-space: nowrap;
@@ -391,7 +391,10 @@ th {
   letter-spacing: 0.45px;
   color: #69716e;
   background: #f8f9f6;
-  font-weight: 600;
+  font-weight: 700;
+}
+td:first-child {
+  font-weight: 620;
 }
 td p {
   max-width: 320px;
@@ -626,8 +629,7 @@ dialog.drawer {
   font-size: 12px;
   color: var(--muted);
 }
-.key span:before,
-.mapLegend span:before {
+.key span:before {
   content: '';
   display: inline-block;
   vertical-align: 1px;
@@ -700,7 +702,7 @@ dialog.drawer {
   margin-left: auto;
 }
 .bars {
-  height: 180px;
+  height: 165px;
   display: flex;
   align-items: flex-end;
   justify-content: space-around;
@@ -719,8 +721,20 @@ dialog.drawer {
   background: #f5c16a;
   text-align: center;
   font-size: 12px;
-  padding-top: 2px;
+  position: relative;
   border-radius: 4px 4px 0 0;
+}
+.bars span b {
+  position: absolute;
+  top: -17px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--ink);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.bars span:focus-visible {
+  outline-offset: 0;
 }
 .bars span + span {
   background: #177869;
@@ -753,7 +767,7 @@ dialog.drawer {
   margin: 16px 0;
 }
 .figures div {
-  background: #f6f6f2;
+  background: #f4f4ef;
   border-radius: 8px;
   padding: 10px 16px;
   flex: 1;
@@ -927,5 +941,42 @@ label.btn:focus-within {
 @media (max-width: 650px) {
   .card.mapCard .map {
     min-height: 330px;
+  }
+}
+
+.sourceBadge {
+  color: #415954;
+  background: #eaf2ef;
+  border: 1px solid #d9e6e0;
+  letter-spacing: 0;
+}
+.sourceBadge[data-source='SIMULATED_TELEMETRY'] {
+  color: #6a4b24;
+  background: #faf2e4;
+  border-color: #ebddc3;
+}
+.scroll:focus-visible {
+  outline-offset: -3px;
+}
+.card .empty {
+  border: 1px dashed #d8e0da;
+  border-radius: 8px;
+}
+.rankLine:hover {
+  background: #f5f8f5;
+}
+@media (max-width: 650px) {
+  th,
+  td {
+    padding-block: 10px;
+  }
+  .cardHead {
+    gap: 8px;
+  }
+  .cardHead select {
+    max-width: 100%;
+  }
+  .scroll {
+    scrollbar-width: thin;
   }
 }

@@ -215,13 +215,16 @@ export function Safety({ data: d, mutate, session }: Workspace) {
 
 export function Research({ data: d }: Workspace) {
   const [search, query] = useState('')
-  const rows = d.references.filter((r) => JSON.stringify(r).toLowerCase().includes(search.toLowerCase()))
+  const rows = d.references
+    .filter((r) => JSON.stringify(r).toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => a.id - b.id)
   return (
     <div className="stack">
       <Card
         title="Published sources"
         action={
           <input
+            aria-label="Search research sources"
             placeholder="Search sources"
             type="search"
             value={search}
@@ -234,6 +237,30 @@ export function Research({ data: d }: Workspace) {
           for online follow-up. The values and notes are stored locally.
         </p>
       </Card>
+      {!rows.length && <Empty>No references match your query.</Empty>}
+      {rows.map((r) => (
+        <Card key={r.id} title={r.title} action={<Badge tone="green">{r.source}</Badge>}>
+          <p>
+            {r.publisher} · {r.year ?? 'Undated'} · {r.section}
+          </p>
+          <div className="figures">
+            {Object.entries(r.statistics).map(([name, value]) => (
+              <div key={name}>
+                <p>{name}</p>
+                <strong>{value}</strong>
+              </div>
+            ))}
+          </div>
+          <h3>{r.interpretation}</h3>
+          <p>{r.limitations}</p>
+          <details>
+            <summary>Source URL</summary>
+            <a href={r.url} target="_blank" rel="noreferrer">
+              Read publisher source
+            </a>
+          </details>
+        </Card>
+      ))}
       <div className="pair">
         <Card title="Screening methodology">
           <p>
@@ -267,30 +294,6 @@ export function Research({ data: d }: Workspace) {
           </Table>
         </Card>
       </div>
-      {!rows.length && <Empty>No references match your query.</Empty>}
-      {rows.map((r) => (
-        <Card key={r.id} title={r.title} action={<Badge tone="green">{r.source}</Badge>}>
-          <p>
-            {r.publisher} · {r.year ?? 'Undated'} · {r.section}
-          </p>
-          <div className="figures">
-            {Object.entries(r.statistics).map(([name, value]) => (
-              <div key={name}>
-                <p>{name}</p>
-                <strong>{value}</strong>
-              </div>
-            ))}
-          </div>
-          <h3>{r.interpretation}</h3>
-          <p>{r.limitations}</p>
-          <details>
-            <summary>Source URL</summary>
-            <a href={r.url} target="_blank" rel="noreferrer">
-              Read publisher source
-            </a>
-          </details>
-        </Card>
-      ))}
     </div>
   )
 }

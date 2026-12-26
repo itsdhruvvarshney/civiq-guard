@@ -89,14 +89,30 @@
   bottom: 15px;
   left: 16px;
 }
-.mapLegend span:first-child:before {
-  background: #cf5134;
+.mapLegend {
+  flex-wrap: wrap;
+  max-width: calc(100% - 32px);
+  column-gap: 10px;
+  row-gap: 4px;
 }
-.mapLegend span:nth-child(2):before {
-  background: #e7a024;
+.mapLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
-.mapLegend span:nth-child(3):before {
-  background: #148674;
+.mapLegendItem i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.pinSelected span {
+  outline: 2px solid #24332e;
+  outline-offset: 2px;
+}
+.controls button {
+  min-width: 40px;
+  min-height: 40px;
 }
 .pad {
   padding: 14px 16px;

@@ -84,8 +84,9 @@ aside button:hover {
   background: #ffffff0d;
 }
 nav a[aria-current] {
-  background: #ffbd46;
-  color: #22271e;
+  background: #31423c;
+  color: #fff0d6;
+  box-shadow: inset 3px 0 #e0aa57;
   font-weight: 650;
 }
 nav a[aria-current] svg {
@@ -188,11 +189,11 @@ header button svg {
 .source {
   font-weight: 550;
   gap: 7px;
-  color: #79520e;
+  color: #425450;
   font-size: 12px;
-  border: 1px solid #edddba;
+  border: 1px solid #d7ded9;
   border-radius: 18px;
-  background: #fff8e9;
+  background: #f4f7f4;
   padding: 7px 12px;
 }
 .source i {
@@ -298,7 +299,7 @@ footer {
     height: 56px;
   }
   header .right {
-    gap: 13px;
+    gap: 8px;
   }
   .heading {
     gap: 12px;
@@ -318,114 +319,174 @@ footer {
     flex: 1;
   }
 }
-.welcome {
-  min-height: 100dvh;
+/* Product entry and local account access */
+.productEntry {
   display: grid;
-  grid-template-columns: 1.07fr 1fr;
-  align-items: center;
-  background: #fafaf6;
-}
-.welcome section {
-  position: relative;
-  isolation: isolate;
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
   min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 6vh 6vw;
+}
+.entryHero {
+  display: grid;
+  align-content: space-between;
+  gap: clamp(32px, 6vw, 100px);
+  padding: clamp(24px, 5vw, 80px);
   color: white;
-  background: #18221f;
-  overflow: hidden;
-}
-.welcome section:before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
   background:
-    linear-gradient(125deg, #161d1b 8%, transparent 84%),
-    url('./corridor.svg') center/cover;
+    linear-gradient(90deg, #16211ff5 5%, #16211f89 100%),
+    url('./corridor.svg') center / cover;
 }
-.welcome .brand {
+.entryHero .brand {
   padding: 0;
-  min-height: 48px;
+  min-height: 44px;
 }
-.welcome section h1 {
-  font-size: clamp(48px, 5.3vw, 88px);
-  line-height: 1.02;
-  letter-spacing: -0.055em;
-  margin: 23px 0;
+.entryHero .brand small {
+  display: none;
 }
-.welcome section p {
-  font-size: 17px;
-  max-width: 390px;
-  color: #d1d8d3;
-  line-height: 1.6;
+.entryMessage > small {
+  color: #f2c781;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
-.welcome section small {
-  color: var(--amber);
-  letter-spacing: 1.7px;
+.entryMessage h1 {
+  margin: 16px 0;
+  font-size: clamp(44px, 6vw, 100px);
+  letter-spacing: -0.065em;
+  line-height: 0.98;
 }
-.welcome section .brand small {
-  color: #b8c3bf;
-  letter-spacing: 0;
-}
-.welcome em {
-  color: var(--amber);
+.entryMessage em {
+  color: #f2c781;
   font-style: normal;
 }
-.welcome section > .row {
+.entryMessage p {
+  color: #e0e7e4;
+  font-size: clamp(15px, 1.5vw, 20px);
+  max-width: 42ch;
+  margin-bottom: 24px;
+}
+.entryHero > .row {
+  color: #d4dfdb;
   font-size: 12px;
-  color: #c8d1cd;
 }
-.welcome form {
-  width: min(390px, 84%);
-  margin: auto;
-  padding: 36px 0;
+.entrySecondary.btn {
+  color: #f2f7f5;
+  border-color: #779189;
+  background: #263934;
 }
-.welcome form > small {
-  color: #137564;
-  letter-spacing: 1.9px;
+.entrySecondary.btn:hover {
+  background: #385048;
 }
-.welcome form h1 {
-  margin: 10px 0;
+.entryAccess {
+  display: grid;
+  place-items: center;
+  padding: clamp(18px, 4vw, 60px);
+  background: #f2f3ee;
 }
-.welcome form p {
-  margin-bottom: 28px;
-  font-size: 14px;
+.entryAccess form {
+  width: min(100%, 420px);
+  padding: clamp(20px, 3vw, 36px);
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
 }
-.welcome label {
+.entryAccess h2 {
+  margin-bottom: 10px;
+  font-size: clamp(22px, 2.3vw, 30px);
+}
+.entryAccess label {
   display: block;
-  margin: 20px 0;
+  margin: 18px 0;
 }
-.welcome label svg {
-  margin-right: 5px;
-}
-.welcome label input {
-  height: 46px;
-  font-size: 14px;
-}
-.welcome .btn {
+.entryAccess .btn {
   width: 100%;
-  height: 46px;
-  margin-top: 8px;
-  font-size: 14px;
+  margin-top: 14px;
 }
-@media (max-width: 760px) {
-  .welcome {
+.entryAccess .entrySource {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 16px 0 0;
+  font-size: 12px;
+}
+.sourceDot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  background: #9b6322;
+  border-radius: 50%;
+}
+.entryAccess .entryError {
+  margin-top: 12px;
+  color: #9a3024;
+}
+.entryWorkflow {
+  grid-column: 1 / -1;
+  padding: clamp(24px, 4vw, 56px) clamp(24px, 5vw, 80px);
+}
+.entryWorkflow h2 {
+  font-size: clamp(21px, 2.2vw, 29px);
+  margin-bottom: 20px;
+}
+.entryWorkflow ol {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+.entryWorkflow li {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 18px;
+  border-inline-end: 1px solid var(--rule);
+}
+.entryWorkflow li:first-child {
+  padding-inline-start: 0;
+}
+.entryWorkflow li:last-child {
+  border-inline-end: 0;
+}
+.entryWorkflow svg {
+  color: var(--teal);
+  margin-bottom: 4px;
+}
+.entryWorkflow p {
+  margin: 0;
+  max-width: 30ch;
+}
+
+@media (max-width: 800px) {
+  .productEntry {
     display: block;
   }
-  .welcome section {
-    min-height: 0;
-    padding: 24px 8vw;
+  .entryHero {
     gap: 28px;
   }
-  .welcome section h1 {
-    font-size: 38px;
-    margin: 12px 0;
+  .entryWorkflow ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .welcome section p,
-  .welcome section > .row {
-    display: none;
+  .entryWorkflow li,
+  .entryWorkflow li:first-child {
+    padding: 14px 10px;
+    border-bottom: 1px solid var(--rule);
   }
+  .entryWorkflow li:nth-child(even) {
+    border-inline-end: 0;
+  }
+}
+@media (max-width: 400px) {
+  .entryHero {
+    padding: 22px 16px;
+  }
+  .entryMessage h1 {
+    font-size: clamp(38px, 12vw, 48px);
+  }
+}
+
+.legendSource .overviewSource {
+  display: block;
+  padding: 0;
+  margin-top: 4px;
+  color: #745425;
 }

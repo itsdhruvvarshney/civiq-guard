@@ -27,7 +27,7 @@ export function Scenarios({ data, mutate }: Workspace) {
           <Shuffle /> GENERATE NEW SCENARIO
         </Button>
       </form>
-      <Button onClick={() => setConfirm(true)}>Reset demo</Button>
+      <Button onClick={() => setConfirm(true)}>Restore reference scenario</Button>
       {confirm && (
         <div className="note">
           Create a fresh default run and keep all previous runs?

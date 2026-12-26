@@ -23,12 +23,13 @@ import {
   Layers,
   PanelLeftClose,
   PanelLeftOpen,
+  CircleHelp,
 } from 'lucide-react'
 import { Brand, Button, Dialog, Loading, Failure, Toast } from './ui'
 import { request } from './api'
 import type { Session, Workspace } from './domain'
 import type { Snapshot } from './contracts'
-import { JuryTour, tourSteps } from './JuryTour'
+import { PlatformTour, tourSteps } from './PlatformTour'
 import { Scenarios } from './Scenarios'
 import { Login } from './Login'
 import { Overview, Reports } from './Overview'
@@ -51,7 +52,7 @@ const navigation = [
       ['overview', 'Command Centre', LayoutDashboard, Overview],
       ['map', 'Road Intelligence Map', Map, Geography],
       ['fleet', 'Fleet & Audits', BusFront, Fleet],
-      ['analysis', 'AI analysis', ScanLine, Analysis],
+      ['analysis', 'AI Analysis', ScanLine, Analysis],
       ['risk', 'Risk Prioritisation', ChartNoAxesColumn, Risk],
     ],
   },
@@ -61,7 +62,7 @@ const navigation = [
       ['speed', 'Speed Intelligence', Gauge, Speed],
       ['nodes', 'Edge Devices', Radar, Nodes],
       ['plans', 'Intervention Planner', Construction, Plans],
-      ['impact', 'Impact verification', ChartSpline, Verification],
+      ['impact', 'Impact Verification', ChartSpline, Verification],
       ['sos', 'SOS & Incident Centre', Siren, Safety],
     ],
   },
@@ -69,11 +70,27 @@ const navigation = [
     group: 'Knowledge',
     items: [
       ['reports', 'Reports', FileText, Reports],
-      ['research', 'Research centre', LibraryBig, Research],
+      ['research', 'Research Centre', LibraryBig, Research],
       ['settings', 'Settings', Settings2, Settings],
     ],
   },
 ] as const
+const pageDescriptions = {
+  overview: 'Network coverage, priority segments and roadside operations',
+  map: 'Road geometry, field observations and segment evidence',
+  fleet: 'Vehicle registry and road observation audits',
+  analysis: 'Road-user, photometric and geospatial screening',
+  risk: 'Segment rankings, assessment confidence and field-review priorities',
+  speed: 'Radar distributions, screening thresholds and speed observations',
+  nodes: 'Device health, transport diagnostics and power monitoring',
+  plans: 'Field assessments, targeted treatments and deployment decisions',
+  impact: 'Compare observation periods and intervention outcomes',
+  sos: 'Local alerts, evidence review and incident follow-up',
+  reports: 'Run-scoped evidence and operational exports',
+  research: 'Published references, methodology and data provenance',
+  settings: 'Operator access, scenario management and local diagnostics',
+} as const
+
 const pages = navigation.flatMap((group) => [...group.items])
 const current = () => pages.find(([key]) => key === location.hash.slice(1).split('?')[0]) ?? pages[0]
 
@@ -190,6 +207,10 @@ function Shell({ name, session, leave }: { name: string; session: Session; leave
   const run = data.runs.find((r) => r.id === data.active)!
   const open = data.incidents.filter((i) => i.status === 'PENDING REVIEW').length
   const [key, label, , Page] = page
+  const operatorLabel =
+    session.demo && session.display_name === 'Jury operator'
+      ? 'Workspace operator'
+      : session.display_name || name
   const workspace: Workspace = { data, mutate, session }
 
   return (
@@ -220,9 +241,9 @@ function Shell({ name, session, leave }: { name: string; session: Session; leave
           ))}
         </nav>
         <div className="operator">
-          <span className="avatar">{name.slice(0, 2).toUpperCase()}</span>
+          <span className="avatar">{operatorLabel.slice(0, 2).toUpperCase()}</span>
           <div>
-            {name}
+            {operatorLabel}
             <span>{session.role}</span>
           </div>
           <button
@@ -250,34 +271,49 @@ function Shell({ name, session, leave }: { name: string; session: Session; leave
             <button aria-label="Search workspace" onClick={() => setSearch('')}>
               <Search />
             </button>
-            <button className="source" title={run.source} onClick={() => setScenarios(true)}>
-              <i /> {session.demo ? 'DEMO' : 'Simulation'} · Run {run.id}
+            <button
+              aria-label="Explore the Workflow"
+              title="Explore the Workflow"
+              onClick={() => showTour(0)}
+            >
+              <CircleHelp />
+            </button>
+            <button
+              className="source"
+              title={'Scenario analysis · ' + run.source}
+              onClick={() => setScenarios(true)}
+            >
+              <i /> <span>Scenario {run.id}</span>
             </button>
             <a className="bell" href="#sos" aria-label={open + ' alerts awaiting review'}>
               <Bell />
               {open > 0 && <i />}
             </a>
             <button className="avatar" title="Operator settings" onClick={() => setProfile(true)}>
-              {name.slice(0, 2).toUpperCase()}
+              {operatorLabel.slice(0, 2).toUpperCase()}
             </button>
           </div>
         </header>
         <main>
-          {tour !== null && <JuryTour step={tour} move={showTour} close={() => setTour(null)} />}
+          {tour !== null && (
+            <PlatformTour
+              step={tour}
+              illustrative={session.demo}
+              move={showTour}
+              close={() => setTour(null)}
+            />
+          )}
           <div className="heading">
             <div>
-              <h1>{key === 'overview' ? 'Network overview' : label}</h1>
+              <h1>{label}</h1>
               <div className="legendSource">
-                {key === 'research' ? 'RESEARCH_REFERENCE' : run.source} <span>·</span>{' '}
-                {key === 'research'
-                  ? 'Local reference library'
-                  : 'Illustrative corridor · Scenario time in IST'}
+                {pageDescriptions[key]}
+                {key === 'overview' && (
+                  <span className="overviewSource">Illustrative scenario · Scenario time in IST</span>
+                )}
               </div>
             </div>
             <div className="row actions">
-              {session.demo && tour === null && (
-                <Button onClick={() => showTour(0)}>Start jury walkthrough</Button>
-              )}
               {key === 'overview' && (
                 <Button onClick={() => setScenarios(true)}>
                   <Shuffle /> Scenarios
@@ -316,7 +352,7 @@ function Shell({ name, session, leave }: { name: string; session: Session; leave
       {profile && (
         <Dialog title="Current operator" onClose={() => setProfile(false)}>
           <p>
-            {session.display_name || session.name} · {session.role}
+            {operatorLabel} · {session.role}
           </p>
           <div className="row">
             <a className="btn" href="#settings" onClick={() => setProfile(false)}>
@@ -359,7 +395,7 @@ function Shell({ name, session, leave }: { name: string; session: Session; leave
         </Dialog>
       )}
       {scenarios && (
-        <Dialog title="Scenario library" onClose={() => setScenarios(false)} drawer>
+        <Dialog title="Scenario analysis" onClose={() => setScenarios(false)} drawer>
           <fieldset disabled={busy}>
             <Scenarios {...workspace} />
           </fieldset>

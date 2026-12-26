@@ -452,19 +452,34 @@ export function Nodes({ data: d }: Workspace) {
 function DistributionBars({ before, after }: { before: Distribution; after: Distribution }) {
   const max = Math.max(...before.bins, ...after.bins, 1)
   return (
-    <div className="bars">
-      {before.bins.map((_, i) => (
-        <div key={i}>
-          {[before, after].map((v, j) => (
-            <span key={j} style={{ height: 20 + (100 * v.bins[i]) / max }}>
-              {v.bins[i]}
-            </span>
-          ))}
-          <small>
-            {20 * i}–{20 * i + 19}
-          </small>
-        </div>
-      ))}
+    <div
+      className="bars"
+      role="group"
+      aria-label="Radar passage count by speed band in kilometres per hour"
+    >
+      {before.bins.map((_, i) => {
+        const band = i === 6 ? '120+' : `${20 * i}–${20 * i + 19}`
+        return (
+          <div key={band}>
+            {[before, after].map((distribution, j) => {
+              const samples = distribution.bins[i] ?? 0
+              const phase = j ? 'After' : 'Before'
+              return (
+                <span
+                  key={phase}
+                  tabIndex={0}
+                  style={{ height: (115 * samples) / max }}
+                  aria-label={`${phase}, ${band} km/h, ${samples} passages`}
+                  title={`${phase} · ${band} km/h · ${samples} passages`}
+                >
+                  <b aria-hidden="true">{samples}</b>
+                </span>
+              )
+            })}
+            <small>{band}</small>
+          </div>
+        )
+      })}
     </div>
   )
 }

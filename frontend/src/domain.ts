@@ -85,10 +85,12 @@ export const levelColor = (level: string) =>
   level === 'CRITICAL'
     ? '#a71e42'
     : level === 'HIGH'
-      ? '#cf5134'
+      ? '#ab432f'
       : level === 'MODERATE'
-        ? '#e7a024'
-        : '#148674'
+        ? '#925b0e'
+        : level === 'UNASSESSED'
+          ? '#5a6669'
+          : '#16766a'
 export function series(data: Snapshot) {
   const grouped = new Map<string, number[]>()
   const dates = new Map(data.telemetry.map((t) => [t.id, t.observed_at.slice(0, 10)]))
@@ -103,3 +105,8 @@ export function series(data: Snapshot) {
     p85: values.sort((a, b) => a - b)[Math.ceil(0.85 * values.length) - 1],
   }))
 }
+
+export const auditTitle = (audit: Snapshot['audits'][number]) =>
+  audit.name === 'Synthetic clip · jury exercise'
+    ? 'Synthetic clip · optics exercise'
+    : audit.name || audit.original_filename
